@@ -634,16 +634,27 @@
   }
   // Welche Zutaten kommen in diesem Schritt vor?
   function stepIngs(r, st) {
-    const txt = ' ' + (st.t + ' ' + st.d).toLowerCase().replace(/\{\{[^}]*\}\}/g, ' ') + ' ';
-    const out = [];
-    r.groups.forEach((g, gi) => g.items.forEach((it, ii) => {
-      const hit = ingParts(it.n).some(p => p.some(a => {
-        const w = a.k.split(' ').pop().replace(/(en|n|e)$/, '');
-        return w.length >= 3 && new RegExp('[^a-zäöüß]' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).test(txt);
-      }));
-      if (hit) out.push(gi + '-' + ii);
+    // Technik-Links {{id}} zählen als ihr Name mit; Wörter auf den Stamm kürzen („Eier“ = „Ei“, „Zwiebeln“ = „Zwiebel“)
+    const raw = (st.t + ' ' + st.d).toLowerCase().replace(/\{\{([a-z0-9-]+)\}\}/g, (m, id) => { const t = TECHS.find(x => x.id === id); return t ? ' ' + t.name.toLowerCase() + ' ' : ' '; });
+    const stem = w => w.length > 3 ? w.replace(/(en|er|n|e|s)$/, '') : w;
+    const words = (raw.match(/[a-zäöüß]+/g) || []).map(stem);
+    // Eigenschaftswörter zählen nicht („rote“ Paprika, „stückige“ Tomaten)
+    const ADJ = /^(rot|grün|gelb|weiß|braun|schwarz|sau|saur|edelsüß|glatt|fein|grob|groß|klein|mittel|zum|mit|ohne|nach|und|wunsch|haut|knoch|ganz|frisch)$|(ig|isch|ert|ält|iert|ieb)$/;
+    // Oberbegriffe, die im Text oft für die genaue Zutat stehen („Öl“ für Olivenöl, „Mehl“ für Caputo-Mehl)
+    const GEN = ['öl', 'mehl', 'essig', 'zuck', 'brüh', 'sahn', 'milch', 'käs', 'tomat', 'zwiebel', 'pfeff', 'salz', 'hef', 'bohn', 'reis', 'nudel', 'fleisch', 'hack', 'joghurt', 'kräut', 'chili'];
+    const hitOf = it => ingParts(it.n).some(p => p.some(a => {
+      const kw = a.k.split(/[\s-]+/).map(stem).filter(w => w.length >= 2 && !ADJ.test(w));
+      if (kw.some(w => words.includes(w))) return true;
+      // „Öl“ im Text -> „Olivenöl“, „Mehl“ -> „Weizenmehl“
+      return kw.some(x => words.some(t => GEN.includes(t) && x.length > t.length && x.endsWith(t)));
     }));
-    return out;
+    // Steht dieselbe Zutat in mehreren Gruppen (Mehl in Poolish und Hauptteig), zählt die Gruppe, die der Schritt nennt
+    const named = r.groups.map((g, gi) => r.groups.length > 1 && (g.name.toLowerCase().match(/[a-zäöüß]+/g) || []).map(stem).some(w => w.length >= 4 && words.includes(w)) ? gi : -1).filter(gi => gi >= 0);
+    const hits = [];
+    r.groups.forEach((g, gi) => g.items.forEach((it, ii) => { if (hitOf(it)) hits.push({ gi, ii, k: ingKey(it.n).split(' ').map(stem).join(' ') }); }));
+    const namedKeys = new Set(hits.filter(h => named.includes(h.gi)).map(h => h.k));
+    const seen = new Set();
+    return hits.filter(h => named.includes(h.gi) || !namedKeys.has(h.k)).filter(h => !seen.has(h.k) && seen.add(h.k)).map(h => h.gi + '-' + h.ii);
   }
   function pageCook(id) {
     const r = getR(id);
