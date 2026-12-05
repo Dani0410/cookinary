@@ -324,6 +324,10 @@
 .tnote { white-space: pre-wrap; line-height: 1.55; }
 .tzoom { position: fixed; inset: 0; z-index: 200; background: rgba(0,0,0,.88); display: grid; place-items: center; padding: 16px; cursor: zoom-out; animation: modalin .25s var(--ease); }
 .tzoom img { max-width: 100%; max-height: 100%; border-radius: 12px; object-fit: contain; }
+@media (max-width: 1100px) {
+  .ttabs { width: 100%; overflow: visible; }
+  .ttabs button { flex: 1 1 0; min-width: 0; flex-direction: column; gap: 3px; padding: 8px 4px; font-size: 13px; }
+}
 @media (max-width: 900px) {
   .tcalc, .tplan, .tmeths, .tmeths.two { grid-template-columns: minmax(0, 1fr); }
 }
@@ -405,4 +409,45 @@
 @media (max-width: 640px) {
   .tdhead { display: grid; grid-template-columns: 60px minmax(0, 1fr); gap: 12px 14px; }
   .tdhead .btn { grid-column: 1 / -1; justify-self: start; margin: 0; }
+}
+
+/* ---------- Teig: Prozess ---------- */
+.ptl { list-style: none; margin: 0; padding: 0; position: relative; display: grid; gap: 16px; }
+.ptl::before { content: ""; position: absolute; left: 19px; top: 20px; bottom: 20px; width: 2px; background: var(--line); }
+.pstage { display: grid; grid-template-columns: 40px 1fr; gap: 14px; align-items: start; position: relative; }
+.pnum { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; background: var(--panel); border: 2px solid var(--line); color: var(--muted); position: relative; z-index: 1; margin-top: 14px; }
+.pnum svg { width: 18px; height: 18px; }
+.pstage.now .pnum { background: linear-gradient(135deg, #10b981, #3b82f6); border-color: transparent; color: #fff; }
+.pstage.now .lpanel { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); }
+.pstage .lpanel { padding: 16px 20px; min-width: 0; }
+.phead { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; margin-bottom: 8px; }
+.phead small { color: var(--muted); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; }
+.phead h3 { margin: 2px 0 0; font-size: 18px; }
+.pstat { flex: none; font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 99px; background: var(--line); color: var(--text); white-space: nowrap; }
+.pstat.geplant { background: rgba(59,130,246,.15); color: #3b82f6; }
+.pstat.getestet { background: rgba(245,158,11,.16); color: #d97706; }
+.pstat.verworfen { background: rgba(239,68,68,.14); color: #ef4444; }
+.pstat.final { background: rgba(16,185,129,.16); color: #059669; }
+.pstage .tp-box { margin-top: 8px; }
+.pstage .tp-box p { margin: 2px 0 0; font-size: 14.5px; line-height: 1.5; }
+.pdiff { margin-top: 10px; }
+.pdiff > div { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.pdiff span { font-size: 13px; padding: 3px 9px; border-radius: 8px; background: var(--line); }
+.pdiff .dp { background: rgba(16,185,129,.14); color: #059669; }
+.pdiff .dm { background: rgba(239,68,68,.12); color: #ef4444; text-decoration: line-through; }
+.pdiff .du, .pdiff .dd { background: rgba(59,130,246,.12); }
+.precipe { margin-top: 10px; }
+.precipe summary { cursor: pointer; font-weight: 700; color: var(--accent); font-size: 14px; }
+.precipe .trings { margin-top: 10px; }
+.psteps { margin: 0; padding-left: 20px; font-size: 14px; line-height: 1.55; }
+.psteps b { margin-right: 4px; }
+.pstage .btns { margin-top: 12px; }
+.pstage .tlink { display: inline-block; margin-top: 10px; }
+#stageform .tp-l { display: block; margin: 14px 0 6px; }
+@media (max-width: 560px) {
+  .ptl::before { left: 15px; }
+  .pstage { grid-template-columns: 32px 1fr; gap: 10px; }
+  .pnum { width: 32px; height: 32px; font-size: 14px; }
+  .pstage .lpanel { padding: 14px; }
+  .phead { flex-direction: column; gap: 6px; }
 }

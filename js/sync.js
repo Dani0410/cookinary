@@ -170,7 +170,7 @@
       Object.entries(data).forEach(([k, v]) => { if (isSynced(k) && typeof v === 'string') localStorage.setItem('ck_' + k, v); });
     } finally { applying = false; }
     const a = document.activeElement, typing = a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);
-    const busy = typing || /^#\/neu/.test(location.hash) || document.getElementById('iedit') || document.querySelector('#teigform, #doughform');
+    const busy = typing || /^#\/neu/.test(location.hash) || document.getElementById('iedit') || document.querySelector('#teigform, #doughform, #stageform');
     if (busy) { CK.renderShell(); toast('Neue Daten vom anderen Gerät – nach dem Speichern aktualisiert', 'sync'); }
     else CK.refresh();
   }

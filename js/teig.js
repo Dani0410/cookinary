@@ -8,13 +8,13 @@
   const { $, $$, esc, store, ic, toast, iso, openOverlay, closeOverlay, addToShop, planAdd, getR, allRecipes, saveUserRecipe, normalizeRecipe, ingLine, fmtTime } = window.CK;
   const nf = (v, d) => Number(v).toLocaleString('de-AT', { maximumFractionDigits: d || 0, minimumFractionDigits: 0 });
   const num = (v, d) => { const n = parseFloat(String(v).replace(',', '.')); return isFinite(n) ? n : d; };
-  const TABS = [['rechner', 'scale', 'Rechner'], ['zeitplan', 'clock', 'Zeitplan'], ['wissen', 'learn', 'Wissen'], ['rezept', 'book', 'Rezept'], ['versuche', 'camera', 'Versuche']];
+  const TABS = [['rechner', 'scale', 'Rechner'], ['zeitplan', 'clock', 'Zeitplan'], ['wissen', 'learn', 'Wissen'], ['rezept', 'book', 'Rezept'], ['prozess', 'list', 'Prozess'], ['versuche', 'camera', 'Versuche']];
   const METHODS = {
     biga: { name: 'Biga', pf: 100, ph: 46, pre: 'Biga', main: 'Hauptteig' },
     poolish: { name: 'Poolish', pf: 30, ph: 100, pre: 'Poolish', main: 'Hauptteig' },
     direkt: { name: 'Direkt', pf: 0, ph: 0, pre: '', main: 'Teig' }
   };
-  const CALC0 = { mode: 'mehl', flour: 1000, n: 6, w: 270, hyd: 63, salt: 2.5, yeast: 0.1, ytype: 'trocken', method: 'biga', pf: 100, ph: 46 };
+  const CALC0 = { mode: 'mehl', flour: 1000, n: 6, w: 270, hyd: 63, salt: 2.5, yeast: 0.1, ytype: 'trocken', method: 'biga', pf: 100, ph: 46, yp: 100 };
 
   /* ---------- Start-Ordner ---------- */
   const SEED = [
@@ -40,6 +40,13 @@
         { h: 'Einfrieren', p: 'Geformte Ballen 15–20 Min. anspringen lassen, rundherum dünn mit Öl bestreichen, locker aber luftdicht in Folie wickeln und sofort einfrieren. Durch das Öl geht die Folie später rückstandslos ab.' },
         { h: 'Kurzvergleich', p: 'Biga: stärkster Ofentrieb, tiefstes Aroma, entspanntester Ablauf über mehrere Tage. Poolish: Süße, Dehnbarkeit, schöne Kruste – aber weicher und klebriger. Autolyse: spart Knetzeit, sehr dehnbar – ohne mehrtägigen Vorteig.' }
       ],
+      proc: {
+        stages: [
+          { id: 's-biga-1', title: 'Autolyse-Technik', date: '', status: 'getestet', link: 'autolyse', change: 'Mehl und Wasser vorab ohne Hefe und Salz ruhen lassen.', result: 'Teig spürbar dehnbarer, reißt beim Ausziehen nicht – fürs volle Aroma fehlt aber ein Vorteig.' },
+          { id: 's-biga-2', title: 'Poolish', date: '', status: 'verworfen', link: 'poolish', change: 'Flüssiger Vorteig 1:1, 12–24 Stunden gereift.', result: 'Sehr dehnbar, knusprige Kruste, mild-süßlich – aber viel frisches Mehl im Hauptteig, weicher und klebriger zu handhaben.' }
+        ],
+        now: { title: '100 % Biga (68 Std.)', status: 'final', date: '', change: 'Das ganze Mehl in einen festen Vorteig (46 %), kalt bei 3 °C geführt, Ballen am Vortag geformt.' }
+      },
       recipes: ['pizza-biga', 'pizzasauce-roh']
     },
     {
@@ -60,6 +67,7 @@
         { h: 'Erkenntnis', p: 'Im Hauptteig muss noch viel frisches Mehl eingeknetet werden und der Teig ist weicher und klebriger – deshalb hast du für Pizza zu Biga gewechselt.' },
         { h: 'Kurzvergleich', p: 'Biga: stärkster Ofentrieb, tiefstes Aroma, entspanntester Ablauf über mehrere Tage. Poolish: Süße, Dehnbarkeit, schöne Kruste – aber weicher und klebriger. Autolyse: spart Knetzeit, sehr dehnbar – ohne mehrtägigen Vorteig.' }
       ],
+      proc: { stages: [], now: { title: 'Ausgangsrezept', status: '', date: '', change: '300 g Mehl + 300 g Wasser als Poolish, 700 g Mehl + 330 g Wasser im Hauptteig – 63 % Hydratation.' } },
       recipes: ['pizza-poolish', 'pizzasauce-roh']
     },
     {
@@ -78,13 +86,56 @@
         { h: 'Erkenntnis', p: 'Super Basis für geschmeidige Teige – fürs volle, komplexe Aroma braucht es zusätzlich einen guten Vorteig.' },
         { h: 'Kurzvergleich', p: 'Biga: stärkster Ofentrieb, tiefstes Aroma, entspanntester Ablauf über mehrere Tage. Poolish: Süße, Dehnbarkeit, schöne Kruste – aber weicher und klebriger. Autolyse: spart Knetzeit, sehr dehnbar – ohne mehrtägigen Vorteig.' }
       ],
+      proc: { stages: [], now: { title: 'Ausgangsrezept', status: '', date: '', change: '1.000 g Mehl + 630 g Wasser als Autolyse, danach 2–3 g Hefe und 25 g Salz – 63 % Hydratation.' } },
       recipes: ['pizza-autolyse', 'pizzasauce-roh']
     },
     {
       id: 'banhmi', name: 'Bánh mì', emoji: '🥖', unit: 'Brote', c1: '#f59e0b', c2: '#ef4444',
-      desc: 'Vietnamesisches Baguette – luftig mit hauchdünner Kruste. Wartet auf dein Rezept (Rechner-Werte sind Platzhalter).',
-      calc: Object.assign({}, CALC0, { method: 'direkt', pf: 0, ph: 0, flour: 500, w: 100, hyd: 65, salt: 2, yeast: 1 }),
-      plan: [], know: [], recipes: []
+      desc: 'Vietnamesisches Baguette – außen glasig-splitternd, innen watteweich. Aktuell: Test 2 mit Poolish + Autolyse und Caputo-Mischung, 8 Stück für das 4-Rillen-Blech.',
+      calc: Object.assign({}, CALC0, { mode: 'mehl', flour: 600, w: 132, hyd: 73.3, salt: 1.5, yeast: 1.5, ytype: 'trocken', method: 'poolish', pf: 33.3, ph: 100, yp: 11 }),
+      calcNote: 'Dazu kommen noch 10 g Zucker und 20 g weiche Butter (im Rechner nicht enthalten).',
+      plan: [
+        { h: 17.25, t: 'Poolish ansetzen', d: '200 g Mehl-Mischung, 200 g lauwarmes Wasser und 1–2 g Hefe klumpenfrei verrühren, 2 Std. bei Raumtemperatur anspringen lassen.' },
+        { h: 15.25, t: 'Poolish in den Kühlschrank', d: 'Über Nacht kalt stellen – am Backtag voller Bläschen, duftet säuerlich-malzig.' },
+        { h: 3.25, t: 'Autolyse ansetzen', d: '400 g Mehl-Mischung + 240 g Wasser grob mischen – ohne Hefe, Salz, Zucker, Butter. 45–60 Min. ruhen.' },
+        { h: 2.4, t: 'Hauptteig kneten', d: 'Poolish, restliche Hefe, Zucker und Salz dazu, 6–8 Min. kneten, dann die Butter 3–4 Min. einarbeiten. 45–60 Min. Stockgare.' },
+        { h: 1.25, t: 'Teilen & formen', d: '8 Stücke, rund schleifen, 10 Min. entspannen. Von Hand oval drücken, straff aufrollen, spitze Enden (22–25 cm). 4 aufs Blech, 4 auf Backpapier.' },
+        { h: 0.5, t: 'Ofen vorheizen', d: '230 °C Ober-/Unterhitze, leere feuerfeste Schale ganz unten mit aufheizen. Stückgare 45–55 Min. – richtig „puffy“ werden lassen.' },
+        { h: 0, t: 'Backen', d: 'Einschneiden, nass sprühen, kochendes Wasser in die Schale. 10 Min., Dampf ablassen, 5–7 Min. fertig. Zweite Ladung genauso. 10–15 Min. auf dem Gitter abkühlen.' }
+      ],
+      know: [
+        { h: 'Mehl', p: 'Rotes Caputo allein ist zu stark (zäh, dicke Kruste), Haushaltsmehl W480 allein zu schwach (zu wenig Elastizität, siehe Prototyp 1). Ziel: Mischung aus 60–70 % hellem Mehl und 30–40 % Caputo Cuoco – im Rezept 65/35. Reines Brotmehl (Type 700) wird eher brotartig.' },
+        { h: 'Stärke / Reismehl', p: '10–20 % Stärke oder Reismehl statt Mehl schwächen das Gluten ab – zartere, splitternde Kruste und fluffigere Krume. In Prototyp 1 waren es 80 g auf 600 g Mehl.' },
+        { h: 'Dampf', p: 'Die ersten Minuten brauchen extrem viel Dampf: Teiglinge nass sprühen, kochendes Wasser in die mitgeheizte Schale, Tür sofort zu. Nach 10 Min. kurz öffnen, damit die Kruste dünn und knusprig wird. Die Schale bleibt drin.' },
+        { h: 'Butter spät', p: 'Butter erst in den letzten 3–4 Minuten einkneten. Fett von Anfang an hindert das Gluten am Aufbau.' },
+        { h: 'Formen ohne Nudelholz', p: 'Mit den Händen sanft oval drücken (ca. 1 cm), von der langen Seite straff aufrollen, Naht festdrücken, Enden spitz rollen. Ein Nudelholz drückt die Gärgase heraus.' },
+        { h: '4-Rillen-Blech', p: 'Pro Durchgang 4 Stück. Die zweiten 4 gehen auf Backpapier und werden dann aufs heiße Blech gezogen. Mit Umluft (210–220 °C) gehen zwei Bleche gleichzeitig.' },
+        { h: 'Trockenhefe', p: 'Muss nicht vorgären – im lauwarmen Wasser auflösen reicht. 2–3 Min. stehen lassen schadet nicht.' },
+        { h: 'Garprobe', p: 'Fertig für den Ofen, wenn sie deutlich größer sind und eine Delle langsam zurückfedert.' }
+      ],
+      proc: {
+        stages: [
+          {
+            id: 's-banhmi-1', title: 'Prototyp 1', date: '2026-10-17', status: 'getestet',
+            change: 'Erster Versuch: direkter Teig mit Haushaltsmehl Backfein W480 und Speisestärke, 8 Stück à ca. 140 g.',
+            result: 'Schon ganz gut – erinnert aber eher an ein Baguette (als Baguette 8–9/10). Etwas zu salzig, zu wenig Fluff, Kruste matt statt glasig-splitternd, Struktur nicht elastisch genug (Mehl zu schwach).',
+            recipe: { groups: [
+              { name: 'Teig', items: [
+                { q: 600, u: 'g', n: 'Backfein Weizenmehl glatt (W480)' }, { q: 80, u: 'g', n: 'Speisestärke' }, { q: 440, u: 'ml', n: 'Wasser', note: 'lauwarm' },
+                { q: 10, u: 'g', n: 'Trockenhefe' }, { q: 12, u: 'g', n: 'Salz' }, { q: 12, u: 'g', n: 'Zucker' }, { q: 20, u: 'g', n: 'Butter', note: 'weich' }
+              ] }
+            ], steps: [
+              { t: 'Kneten', d: 'Hefe und Zucker im lauwarmen Wasser lösen, mit Mehl, Stärke und Salz 8–10 Min. kneten, Butter in den letzten 3–4 Min.' },
+              { t: 'Stockgare', d: '45–60 Min. warm, bis sich der Teig verdoppelt hat.' },
+              { t: 'Formen', d: '8 Stücke à ca. 140 g, schleifen, 10 Min. entspannen, oval drücken, straff aufrollen, spitze Enden.' },
+              { t: 'Stückgare', d: '30–45 Min. – 4 aufs Blech, 4 auf Backpapier.' },
+              { t: 'Backen', d: '230 °C Ober-/Unterhitze mit Dampf, 2 Durchgänge: 10 Min., Dampf ablassen, 5–7 Min.' }
+            ] }
+          }
+        ],
+        now: { title: 'Test 2 – Poolish + Autolyse', status: 'geplant', date: '', change: 'Poolish am Vortag + Autolyse am Backtag. Mehl-Mischung mit 35 % Caputo Cuoco für mehr Elastizität. Salz 12 → 9–10 g, Stückgare 10–15 Min. länger, mehr Dampf. Die Stärke ist im Plan weggefallen.' }
+      },
+      recipes: ['banhmi']
     }
   ];
 
@@ -96,7 +147,7 @@
   const save = t => store.set('teig', t);
   // Gespeicherte Ordner + Start-Ordner, die noch nicht geändert oder gelöscht wurden
   function doughs() {
-    const t = data(), out = t.doughs.slice();
+    const t = data(), out = t.doughs.map(d => { const sd = !d.proc && SEED.find(x => x.id === d.id); return sd && sd.proc ? Object.assign({}, d, { proc: JSON.parse(JSON.stringify(sd.proc)) }) : d; });
     SEED.forEach((s, i) => { if (!out.some(d => d.id === s.id) && !t.ddel[s.id]) out.push(Object.assign(JSON.parse(JSON.stringify(s)), { created: i + 1 })); });
     return out.sort((a, b) => (a.created || 0) - (b.created || 0));
   }
@@ -107,7 +158,17 @@
     if (i >= 0) t.doughs[i] = d; else t.doughs.push(d);
     save(t);
   }
-  const notesOf = id => data().notes.filter(n => (n.dough || 'biga') === id);
+  // Start-Versuche (z. B. Prototyp 1) – wie die Start-Ordner nur gespeichert, wenn du sie änderst
+  const SEED_NOTES = [
+    { id: 'v-banhmi-p1', dough: 'banhmi', created: 1, date: '2026-10-17', title: 'Prototyp 1', method: 'Direkt', flour: 'Backfein W480 + 80 g Stärke', hyd: 65, ball: 140, hours: 2.5, temp: 230, rating: 0, photos: [],
+      text: 'Schon ganz gut, aber:\n– etwas zu salzig\n– bisschen mehr Fluff\n– Kruste war nicht so glasig splitternd, eher matt\n– Struktur nicht so elastisch, ich brauche proteinreicheres Mehl\nErinnert mehr an ein Baguette als an Bánh mì – als Baguette wäre es eine 8–9/10.' }
+  ];
+  function allNotes() {
+    const t = data(), out = t.notes.slice();
+    SEED_NOTES.forEach(n => { if (!out.some(x => x.id === n.id) && !t.del[n.id]) out.push(Object.assign({}, n)); });
+    return out;
+  }
+  const notesOf = id => allNotes().filter(n => (n.dough || 'biga') === id);
   // Rechner-Werte: Ordner-Standard, auf diesem Gerät angepasst
   function calcCfg(d) {
     let local = store.get('teigcalc_' + d.id, null);
@@ -125,7 +186,8 @@
     const pf = c.method === 'direkt' ? 0 : Math.min(100, Math.max(0, c.pf)) / 100, ph = c.ph / 100;
     const preFlour = flour * pf, preWater = preFlour * ph, water = flour * hyd;
     const balls = c.mode === 'ballen' ? c.n : Math.floor(total / c.w);
-    return { m, flour, total, water, salt: flour * salt, yeast: flour * yeast, preFlour, preWater, mainFlour: flour - preFlour, mainWater: water - preWater, balls, rest: c.mode === 'ballen' ? 0 : total - balls * c.w };
+    const yAll = flour * yeast, preYeast = c.method === 'direkt' ? 0 : yAll * Math.min(100, Math.max(0, c.yp == null ? 100 : c.yp)) / 100;
+    return { m, flour, total, water, salt: flour * salt, yeast: yAll, preYeast, mainYeast: yAll - preYeast, preFlour, preWater, mainFlour: flour - preFlour, mainWater: water - preWater, balls, rest: c.mode === 'ballen' ? 0 : total - balls * c.w };
   }
   const g = v => nf(Math.round(v)) + ' g';
   const gy = v => (v < 10 ? nf(Math.round(v * 10) / 10, 1) : nf(Math.round(v))) + ' g';
@@ -138,11 +200,12 @@
     let s = '<div class="tsum"><div><b class="grad-text">' + r.balls + '</b><small>' + esc(unitOf(d)) + ' à ' + nf(c.w) + ' g</small></div><div><b>' + g(r.total) + '</b><small>Teig gesamt' + (r.rest >= 1 ? ' · ' + g(r.rest) + ' Rest' : '') + '</small></div><div><b>' + g(r.flour) + '</b><small>Mehl</small></div></div>';
     if (c.method !== 'direkt') {
       s += '<div class="tgroup"><h4>' + esc(r.m.pre) + '</h4>' + row('Mehl', g(r.preFlour), nf(c.pf) + ' % der Mehlmenge') +
-        row('Wasser', g(r.preWater), (c.method === 'biga' ? 'kalt · ' : '') + nf(c.ph) + ' % Hydratation') + row(yName(c), gy(r.yeast), 'die ganze Hefe') + '</div>';
+        row('Wasser', g(r.preWater), (c.method === 'biga' ? 'kalt · ' : '') + nf(c.ph) + ' % Hydratation') + row(yName(c), gy(r.preYeast), r.mainYeast < 0.05 ? 'die ganze Hefe' : nf(c.yp) + ' % der Hefe') + '</div>';
     }
     s += '<div class="tgroup"><h4>' + esc(r.m.main) + '</h4>' + (r.mainFlour >= 0.5 ? row(c.method === 'direkt' ? 'Mehl' : 'Restmehl', g(r.mainFlour)) : '') +
       row(c.method === 'direkt' ? 'Wasser' : 'Restwasser', g(r.mainWater), c.method === 'biga' ? 'eiskalt' : '') +
-      (c.method === 'direkt' ? row(yName(c), gy(r.yeast)) : '') + row('Salz', g(r.salt), nf(c.salt, 1) + ' %') + '</div>';
+      (c.method === 'direkt' ? row(yName(c), gy(r.yeast)) : r.mainYeast >= 0.05 ? row(yName(c), gy(r.mainYeast), 'restliche Hefe') : '') + row('Salz', g(r.salt), nf(c.salt, 1) + ' %') + '</div>';
+    if (d.calcNote) s += '<p class="sidenote">' + esc(d.calcNote) + '</p>';
     if (r.mainWater < 0) s += '<p class="syncerr">' + ic('info') + 'Im Vorteig ist schon mehr Wasser als im ganzen Teig. Vorteig-Anteil oder -Hydratation verringern.</p>';
     return s;
   }
@@ -152,7 +215,7 @@
   function seg(k, opts, v) {
     return '<div class="seg small">' + opts.map(([val, l]) => '<button type="button" data-tg="set" data-k="' + k + '" data-v="' + val + '" class="' + (v === val ? 'on' : '') + '">' + l + '</button>').join('') + '</div>';
   }
-  const KEYS = ['mode', 'flour', 'n', 'w', 'hyd', 'salt', 'yeast', 'ytype', 'method', 'pf', 'ph'];
+  const KEYS = ['mode', 'flour', 'n', 'w', 'hyd', 'salt', 'yeast', 'ytype', 'method', 'pf', 'ph', 'yp'];
   const sameCalc = (a, b) => KEYS.every(k => String(a[k]) === String(b[k]));
   function tabRechner(d) {
     const c = calcCfg(d), std = Object.assign({}, CALC0, d.calc || {});
@@ -163,7 +226,7 @@
       '<span class="tp-l">Hefe</span>' + seg('ytype', [['trocken', 'Trockenhefe'], ['frisch', 'Frischhefe']], c.ytype) +
       '<div class="fgrid tf">' + field('yeast', 'Hefe (vom Mehl)', c.yeast, 0.01, '%') + '</div>' +
       '<span class="tp-l">Methode</span>' + seg('method', [['biga', 'Biga'], ['poolish', 'Poolish'], ['direkt', 'Direkt']], c.method) +
-      (c.method !== 'direkt' ? '<div class="fgrid tf">' + field('pf', 'Mehl im Vorteig', c.pf, 5, '%') + field('ph', 'Vorteig-Hydratation', c.ph, 1, '%') + '</div>' : '') +
+      (c.method !== 'direkt' ? '<div class="fgrid tf">' + field('pf', 'Mehl im Vorteig', c.pf, 5, '%') + field('ph', 'Vorteig-Hydratation', c.ph, 1, '%') + field('yp', 'Hefe im Vorteig', c.yp == null ? 100 : c.yp, 5, '%') + '</div>' : '') +
       '<div class="btns tbtns" id="tstd">' + stdButtons(c, std) + '</div></div>' +
       '<div class="lpanel tres"><h3>' + ic('scale') + 'Deine Mengen</h3><div id="tresult">' + resultHtml(d, c) + '</div>' +
       '<div class="btns"><button class="btn main" data-tg="shop">' + ic('cart') + 'Auf die Einkaufsliste</button><button class="btn" data-tg="save-calc">' + ic('camera') + 'Als Versuch notieren</button></div></div></div>';
@@ -229,6 +292,91 @@
     return s;
   }
 
+  /* ---------- Prozess ---------- */
+  const STATUS = { geplant: 'Geplant', getestet: 'Getestet', verworfen: 'Verworfen', final: 'Favorit' };
+  const procOf = d => d.proc || { stages: [], now: { title: 'Aktueller Stand', status: '', date: '', change: '' } };
+  const mainRecipe = d => (d.recipes || []).map(getR).filter(Boolean)[0] || null;
+  const snap = r => r ? { title: r.title, groups: JSON.parse(JSON.stringify(r.groups)), steps: JSON.parse(JSON.stringify(r.steps)) } : null;
+  function flat(groups) {
+    const m = {};
+    (groups || []).forEach(gr => (gr.items || []).forEach(it => {
+      if (it.q == null || it.q === '') return;
+      let u = String(it.u || '').toLowerCase(); if (u === 'ml') u = 'g';
+      const k = String(it.n).trim().toLowerCase() + '|' + u;
+      if (!m[k]) m[k] = { n: it.n, u: u === 'g' ? 'g' : it.u, q: 0 };
+      m[k].q += +it.q;
+    }));
+    return m;
+  }
+  const qf = (q, u) => nf(Math.round(q * 10) / 10, 1) + (u ? ' ' + u : '');
+  function diffHtml(a, b) {
+    if (!a || !b) return '';
+    const A = flat(a.groups), B = flat(b.groups), out = [];
+    Object.keys(A).forEach(k => { if (!B[k]) out.push('<span class="dm">– ' + esc(A[k].n) + ' ' + qf(A[k].q, A[k].u) + '</span>'); else if (Math.abs(A[k].q - B[k].q) > 0.05) out.push('<span class="' + (B[k].q > A[k].q ? 'du' : 'dd') + '">' + esc(B[k].n) + ' ' + qf(A[k].q, A[k].u) + ' → ' + qf(B[k].q, B[k].u) + '</span>'); });
+    Object.keys(B).forEach(k => { if (!A[k]) out.push('<span class="dp">+ ' + esc(B[k].n) + ' ' + qf(B[k].q, B[k].u) + '</span>'); });
+    return out.length ? '<div class="pdiff"><small class="tp-l">Zutaten im Vergleich zur Stufe davor</small><div>' + out.join('') + '</div></div>' : '';
+  }
+  function recipeBox(r) {
+    if (!r) return '';
+    return '<details class="precipe"><summary>Rezept dieser Stufe</summary><div class="trings">' + r.groups.map(gr => '<div><h4>' + esc(gr.name) + '</h4><ul>' + gr.items.map(it => '<li>' + esc(ingLine(it)) + '</li>').join('') + '</ul></div>').join('') + '</div>' +
+      (r.steps && r.steps.length ? '<ol class="psteps">' + r.steps.map(st => '<li><b>' + esc(st.t) + '</b> ' + esc(st.d) + '</li>').join('') + '</ol>' : '') + '</details>';
+  }
+  function tabProzess(d) {
+    const p = procOf(d), live = snap(mainRecipe(d));
+    let prev = null;
+    const card = (x, i, isNow, rec) => {
+      const html = '<li class="pstage' + (isNow ? ' now' : '') + '"><span class="pnum">' + (isNow ? ic('flame') : i + 1) + '</span><div class="lpanel">' +
+        '<div class="phead"><div><small>' + (isNow ? 'Aktueller Stand' + (x.date ? ' · ' + fmtDate(x.date) : '') : (x.date ? fmtDate(x.date) : 'Stufe ' + (i + 1))) + '</small><h3>' + esc(x.title || 'Ohne Titel') + '</h3></div>' +
+        (x.status ? '<span class="pstat ' + esc(x.status) + '">' + esc(STATUS[x.status] || x.status) + '</span>' : '') + '</div>' +
+        (x.change ? '<div class="tp-box"><small>Was geändert</small><p>' + esc(x.change) + '</p></div>' : '') +
+        (x.result ? '<div class="tp-box"><small>Ergebnis / Fazit</small><p>' + esc(x.result) + '</p></div>' : '') +
+        diffHtml(prev, rec) + (isNow ? (live ? '<p class="sidenote">Das Rezept dazu steht im Reiter <a href="#" data-tg="tab" data-v="rezept">Rezept</a>.</p>' : '') : recipeBox(rec)) +
+        (x.link && dough(x.link) ? '<a class="term tlink" href="#/teig/' + encodeURIComponent(x.link) + '">' + esc(dough(x.link).emoji + ' Zum Ordner ' + dough(x.link).name) + ' →</a>' : '') +
+        '<div class="btns">' + (isNow ? '<button class="btn main small" data-tg="fixstage">' + ic('check') + 'Stand festhalten & weiterentwickeln</button><button class="btn small" data-tg="editnow">' + ic('edit') + 'Bearbeiten</button>'
+          : '<button class="btn small" data-tg="editstage" data-id="' + esc(x.id) + '">' + ic('edit') + 'Bearbeiten</button>') + '</div></div></li>';
+      if (rec) prev = rec;
+      return html;
+    };
+    return '<p class="seclead">So hat sich dein ' + esc(d.name) + ' entwickelt. Der Reiter „Rezept“ zeigt immer nur den aktuellen Stand – mit <b>Stand festhalten</b> legst du ihn hier ab und entwickelst das Rezept weiter.</p>' +
+      '<ol class="ptl">' + p.stages.map((x, i) => card(x, i, false, x.recipe || null)).join('') + card(p.now || {}, p.stages.length, true, live) + '</ol>';
+  }
+  const statusSel = v => '<select name="status"><option value="">—</option>' + Object.entries(STATUS).map(([k, l]) => '<option value="' + k + '"' + (k === v ? ' selected' : '') + '>' + l + '</option>').join('') + '</select>';
+  let sform = null; // { mode: 'stage'|'now'|'fix', id }
+  function openStageForm(mode, id) {
+    const d = dough(cur), p = procOf(d);
+    const x = mode === 'stage' ? p.stages.find(s => s.id === id) : p.now || {};
+    if (!x) return;
+    sform = { mode, id };
+    const fix = mode === 'fix';
+    openOverlay('<div class="modal tmodal"><div class="mhead"><div><span class="eyebrow">' + esc(d.emoji + ' ' + d.name) + ' · Prozess</span><h2>' + (fix ? 'Stand festhalten' : mode === 'now' ? 'Aktuellen Stand bearbeiten' : 'Stufe bearbeiten') + '</h2></div><button class="iconbtn flat" data-tg="cancel" aria-label="Schließen">' + ic('x') + '</button></div>' +
+      '<form id="stageform" class="tmscroll">' + (fix ? '<p class="sidenote">Der aktuelle Stand wird mit dem jetzigen Rezept als Stufe gespeichert. Danach bearbeitest du das Rezept für die nächste Version.</p>' : '') +
+      '<div class="fgrid"><label class="f wide2">Titel<input name="title" required maxlength="60" value="' + esc(x.title || '') + '"></label>' +
+      '<label class="f">Datum<input type="date" name="date" value="' + esc(x.date || (fix ? iso(new Date()) : '')) + '"></label>' +
+      '<label class="f">Status' + statusSel(fix && x.status === 'geplant' ? 'getestet' : x.status || '') + '</label>' +
+      '<label class="f wide4">Was geändert<textarea name="change" rows="3">' + esc(x.change || '') + '</textarea></label>' +
+      '<label class="f wide4">Ergebnis / Fazit<textarea name="result" rows="3" placeholder="Wie ist es geworden?">' + esc(x.result || '') + '</textarea></label></div>' +
+      (fix ? '<span class="tp-l">Nächste Version</span><div class="fgrid"><label class="f wide2">Name<input name="next" required maxlength="60" value="' + esc('Test ' + (p.stages.length + 2)) + '"></label>' +
+        '<label class="f wide4">Was willst du ändern?<textarea name="nextchange" rows="2"></textarea></label></div>' : '') +
+      '<div class="btns"><button class="btn main" type="submit">' + ic('check') + (fix ? 'Festhalten' : 'Speichern') + '</button><button class="btn" type="button" data-tg="cancel">Abbrechen</button>' +
+      (mode === 'stage' ? '<button class="btn danger" type="button" data-tg="delstage">' + ic('trash') + 'Stufe löschen</button>' : '') + '</div></form></div>');
+  }
+  function saveStageForm(el) {
+    const f = new FormData(el), d = dough(cur), p = JSON.parse(JSON.stringify(procOf(d)));
+    const vals = { title: String(f.get('title') || '').trim().slice(0, 60), date: String(f.get('date') || ''), status: String(f.get('status') || ''), change: String(f.get('change') || '').trim().slice(0, 1000), result: String(f.get('result') || '').trim().slice(0, 2000) };
+    let goEdit = null;
+    if (sform.mode === 'stage') { const i = p.stages.findIndex(s => s.id === sform.id); if (i >= 0) p.stages[i] = Object.assign(p.stages[i], vals); }
+    else if (sform.mode === 'now') p.now = Object.assign({}, p.now, vals);
+    else {
+      const r = mainRecipe(d);
+      p.stages.push(Object.assign({ id: 's' + Date.now().toString(36) }, vals, { recipe: snap(r) }));
+      p.now = { title: String(f.get('next') || '').trim().slice(0, 60) || 'Nächste Version', status: 'geplant', date: '', change: String(f.get('nextchange') || '').trim().slice(0, 1000) };
+      goEdit = r ? r.id : null;
+    }
+    d.proc = p; saveDough(d); sform = null; closeOverlay();
+    if (goEdit) { toast('Stand festgehalten – jetzt das Rezept anpassen'); location.hash = '#/neu/' + encodeURIComponent(goEdit); }
+    else { CK.refresh(); toast('Gespeichert'); }
+  }
+
   /* ---------- Versuche ---------- */
   const fmtDate = d => { const x = new Date(d + 'T12:00'); return isNaN(x) ? '' : x.toLocaleDateString('de-AT', { day: 'numeric', month: 'short', year: 'numeric' }); };
   const stars = n => '<span class="tstars" aria-label="' + (n || 0) + ' von 5">' + [1, 2, 3, 4, 5].map(i => '<i class="' + (i <= (n || 0) ? 'on' : '') + '">' + ic('star') + '</i>').join('') + '</span>';
@@ -237,7 +385,7 @@
     if (n.method) c.push(esc(n.method));
     if (n.hyd) c.push(nf(n.hyd, 1) + ' % Hydr.');
     if (n.ball) c.push(nf(n.ball) + ' g');
-    if (n.hours) c.push(nf(n.hours) + ' Std.');
+    if (n.hours) c.push(nf(n.hours, 1) + ' Std.');
     if (n.temp) c.push(nf(n.temp) + ' °C');
     if (n.flour) c.push(esc(n.flour));
     return c.length ? '<div class="tchips">' + c.map(x => '<span>' + x + '</span>').join('') + '</div>' : '';
@@ -254,7 +402,7 @@
         : '<div class="empty">Noch keine Versuche notiert. Leg los mit <b>Neuer Versuch</b> – oder im Rechner auf <b>Als Versuch notieren</b> tippen.</div>');
   }
   function openNote(id) {
-    const n = data().notes.find(x => x.id === id); if (!n) return;
+    const n = allNotes().find(x => x.id === id); if (!n) return;
     openOverlay('<div class="modal tmodal"><div class="mhead"><div><span class="eyebrow">' + fmtDate(n.date) + '</span><h2>' + esc(n.title || 'Versuch') + '</h2></div><button class="iconbtn flat" data-act="close" aria-label="Schließen">' + ic('x') + '</button></div>' +
       '<div class="tmscroll">' + stars(n.rating) + chips(n) +
       (n.photos && n.photos.length ? '<div class="tphotos">' + n.photos.map(p => '<button class="tpbtn" data-tg="zoom" data-id="' + esc(p) + '">' + ph(p) + '</button>').join('') + '</div>' : '') +
@@ -266,7 +414,7 @@
   // Formular für Versuche: neue Fotos erst beim Speichern hochladen, bei Abbruch wieder wegwerfen
   let form = null;
   function openForm(id, preset) {
-    const old = id ? data().notes.find(x => x.id === id) : null;
+    const old = id ? allNotes().find(x => x.id === id) : null;
     const d = dough((old && old.dough) || cur) || dough('biga');
     const c = calcCfg(d);
     const n = Object.assign({ date: iso(new Date()), title: '', method: METHODS[c.method].name, flour: d.id === 'banhmi' ? '' : 'Caputo Cuoco', hyd: c.hyd, ball: c.w, hours: lead(d) || '', temp: '', rating: 0, text: '', photos: [] }, old || {}, preset || {});
@@ -281,7 +429,7 @@
       '<label class="f wide2">Mehl<input name="flour" value="' + esc(n.flour) + '" autocomplete="off"></label>' +
       '<label class="f">Hydratation %<input type="number" inputmode="decimal" step="0.5" name="hyd" value="' + esc(n.hyd) + '"></label>' +
       '<label class="f">Gewicht g<input type="number" inputmode="numeric" step="5" name="ball" value="' + esc(n.ball) + '"></label>' +
-      '<label class="f">Gehzeit Std.<input type="number" inputmode="decimal" step="1" name="hours" value="' + esc(n.hours) + '"></label>' +
+      '<label class="f">Gehzeit Std.<input type="number" inputmode="decimal" step="0.5" name="hours" value="' + esc(n.hours) + '"></label>' +
       '<label class="f">Ofen °C<input type="number" inputmode="numeric" step="5" name="temp" value="' + esc(n.temp) + '"></label>' +
       '<div class="f wide2">Bewertung<div class="tstars pick" id="trate">' + [1, 2, 3, 4, 5].map(i => '<button type="button" data-tg="rate" data-v="' + i + '" class="' + (i <= form.rating ? 'on' : '') + '" aria-label="' + i + ' Sterne">' + ic('star') + '</button>').join('') + '</div></div>' +
       '<label class="f wide4">Notizen<textarea name="text" rows="5" placeholder="Wie war der Teig? Was würdest du nächstes Mal ändern?">' + esc(n.text) + '</textarea></label></div>' +
@@ -297,7 +445,7 @@
   }
   function closeForm() {
     if (form && form.added && form.added.length) CKPHOTO.remove(form.added, { localOnly: true });
-    form = null; dform = null; closeOverlay();
+    form = null; dform = null; sform = null; closeOverlay();
   }
   function saveNote(el) {
     const f = new FormData(el), t = data(), now = Date.now();
@@ -309,7 +457,9 @@
       rating: form.rating, text: String(f.get('text') || '').trim().slice(0, 4000), photos: form.photos.slice(), updated: now
     };
     const i = t.notes.findIndex(x => x.id === n.id);
-    if (i >= 0) { n.created = t.notes[i].created; t.notes[i] = n; } else { n.created = now; t.notes.push(n); }
+    const prev = allNotes().find(x => x.id === n.id);
+    if (i >= 0) t.notes[i] = n; else t.notes.push(n);
+    n.created = prev ? prev.created : now;
     save(t);
     CKPHOTO.commit(form.added.filter(p => form.photos.includes(p)));
     const drop = form.added.filter(p => !form.photos.includes(p));
@@ -339,7 +489,8 @@
       nfield('flour', 'Mehl g', c.flour, 50) + nfield('w', 'Gewicht/Stück g', c.w, 5) + nfield('hyd', 'Hydratation %', c.hyd, 0.5) +
       nfield('salt', 'Salz %', c.salt, 0.1) + nfield('yeast', 'Hefe %', c.yeast, 0.01) +
       '<label class="f">Hefeart<select name="c_ytype"><option value="trocken"' + (c.ytype === 'trocken' ? ' selected' : '') + '>Trockenhefe</option><option value="frisch"' + (c.ytype === 'frisch' ? ' selected' : '') + '>Frischhefe</option></select></label>' +
-      nfield('pf', 'Vorteig-Mehl %', c.pf, 5) + nfield('ph', 'Vorteig-Hydr. %', c.ph, 1) + '</div>' +
+      nfield('pf', 'Vorteig-Mehl %', c.pf, 5) + nfield('ph', 'Vorteig-Hydr. %', c.ph, 1) + nfield('yp', 'Hefe im Vorteig %', c.yp == null ? 100 : c.yp, 5) +
+      '<label class="f wide4">Hinweis zum Rechner<input name="cnote" maxlength="200" value="' + esc(d.calcNote || '') + '" placeholder="z. B. Dazu kommen noch Zucker und Butter"></label></div>' +
       '<span class="tp-l">Zeitplan – Schritte (Stunden vor dem Backen)</span><div id="prows">' + (d.plan || []).slice().sort((a, b) => b.h - a.h).map(prow).join('') + '</div>' +
       '<button type="button" class="btn small" data-tg="addp">' + ic('plus') + 'Schritt</button>' +
       '<span class="tp-l">Wissen</span><div id="krows">' + (d.know || []).map(krow).join('') + '</div>' +
@@ -360,7 +511,7 @@
     const pal = [['#22c55e', '#0ea5e9'], ['#2dd4bf', '#3b82f6'], ['#06b6d4', '#6366f1'], ['#f59e0b', '#ef4444'], ['#10b981', '#1d4ed8']][Math.floor(Math.random() * 5)];
     const d = Object.assign({}, old || { id: slugId(name), recipes: [], c1: pal[0], c2: pal[1] }, {
       name, emoji: String(f.get('emoji') || '🥣').trim().slice(0, 4) || '🥣', unit: String(f.get('unit') || '').trim().slice(0, 16) || 'Stück',
-      desc: String(f.get('desc') || '').trim().slice(0, 300), calc: c, plan, know
+      desc: String(f.get('desc') || '').trim().slice(0, 300), calcNote: String(f.get('cnote') || '').trim().slice(0, 200), calc: c, plan, know
     });
     saveDough(d);
     if (old) store.set('teigcalc_' + d.id, null); // neue Standardwerte gelten sofort
@@ -388,7 +539,7 @@
   }
   function folder(d) {
     const tab = getTab();
-    const body = { rechner: tabRechner, zeitplan: tabZeitplan, wissen: tabWissen, rezept: tabRezept, versuche: tabVersuche }[tab];
+    const body = { rechner: tabRechner, zeitplan: tabZeitplan, wissen: tabWissen, rezept: tabRezept, prozess: tabProzess, versuche: tabVersuche }[tab];
     return '<a class="back tback" href="#/teig">' + ic('left') + 'Alle Teige</a>' +
       '<div class="tdhead"><span class="tdemo big" style="--c1:' + esc(d.c1 || '#10b981') + ';--c2:' + esc(d.c2 || '#3b82f6') + '">' + esc(d.emoji) + '</span><div><span class="eyebrow">Teig-Ordner</span><h1>' + esc(d.name) + '</h1>' + (d.desc ? '<p class="lead">' + esc(d.desc) + '</p>' : '') + '</div>' +
       '<button class="btn small" data-tg="editd">' + ic('edit') + 'Ordner bearbeiten</button></div>' +
@@ -413,7 +564,7 @@
   document.addEventListener('click', e => {
     const el = e.target.closest('[data-tg]'); if (!el) return;
     const a = el.dataset.tg, id = el.dataset.id, d = cur ? dough(cur) : null;
-    if (a === 'tab') { setTab(el.dataset.v); render(); }
+    if (a === 'tab') { e.preventDefault(); setTab(el.dataset.v); render(); window.scrollTo(0, 0); }
     else if (a === 'set' && d) {
       const c = calcCfg(d), k = el.dataset.k, v = el.dataset.v;
       if (k === 'ytype' && c.ytype !== v) c.yeast = Math.round((v === 'frisch' ? c.yeast * 3 : c.yeast / 3) * 1000) / 1000;
@@ -451,6 +602,14 @@
       saveUserRecipe(rec); d.recipes = (d.recipes || []).concat(rec.id); saveDough(d);
       toast('Rezept angelegt – jetzt ergänzen'); location.hash = '#/neu/' + encodeURIComponent(rec.id);
     }
+    else if (a === 'fixstage' && d) openStageForm('fix');
+    else if (a === 'editnow' && d) openStageForm('now');
+    else if (a === 'editstage' && d) openStageForm('stage', id);
+    else if (a === 'delstage' && d && sform) {
+      if (!confirm('Diese Stufe aus dem Prozess löschen?')) return;
+      const p = JSON.parse(JSON.stringify(procOf(d))); p.stages = p.stages.filter(s => s.id !== sform.id);
+      d.proc = p; saveDough(d); sform = null; closeOverlay(); CK.refresh(); toast('Stufe gelöscht');
+    }
     else if (a === 'newd') openDoughForm(null);
     else if (a === 'editd' && d) openDoughForm(d.id);
     else if (a === 'deld' && dform && dform.id) {
@@ -470,7 +629,7 @@
     else if (a === 'edit') openForm(id);
     else if (a === 'del') {
       if (!confirm('Diesen Versuch mit allen Fotos löschen?')) return;
-      const t = data(), n = t.notes.find(x => x.id === id);
+      const t = data(), n = allNotes().find(x => x.id === id);
       t.notes = t.notes.filter(x => x.id !== id); t.del[id] = Date.now(); save(t);
       if (n && n.photos && n.photos.length) CKPHOTO.remove(n.photos);
       closeOverlay(); CK.refresh(); toast('Gelöscht');
@@ -488,7 +647,7 @@
     }
   });
   // Klick auf den Hintergrund schließt Formulare sauber (ohne verwaiste Fotos)
-  document.addEventListener('click', e => { if ((form || dform) && e.target.classList && e.target.classList.contains('backdrop')) { e.stopPropagation(); closeForm(); } }, true);
+  document.addEventListener('click', e => { if ((form || dform || sform) && e.target.classList && e.target.classList.contains('backdrop')) { e.stopPropagation(); closeForm(); } }, true);
   document.addEventListener('input', e => {
     const k = e.target.dataset && e.target.dataset.tc; if (!k || !onTeig() || !cur) return;
     const d = dough(cur); if (!d) return;
@@ -515,6 +674,7 @@
   document.addEventListener('submit', e => {
     if (e.target.id === 'teigform') { e.preventDefault(); e.stopImmediatePropagation(); saveNote(e.target); }
     else if (e.target.id === 'doughform') { e.preventDefault(); e.stopImmediatePropagation(); saveDoughForm(e.target); }
+    else if (e.target.id === 'stageform') { e.preventDefault(); e.stopImmediatePropagation(); saveStageForm(e.target); }
   }, true);
   document.addEventListener('keydown', e => { if (e.key === 'Escape') { const z = $('.tzoom'); if (z) z.remove(); } });
 })();

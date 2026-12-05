@@ -626,5 +626,48 @@ const SEED_RECIPES = [
       { h: 'Im Vergleich', p: 'Autolyse spart Knetzeit und macht den Teig super dehnbar und geschmeidig – ideal, wenn du unkompliziert und ohne mehrtägigen Vorteig backen willst.' }
     ],
     swaps: []
+  },
+  {
+    id: 'banhmi', since: 5,
+    title: 'Bánh mì', kind: 'Beilage', emoji: '🥖', c1: '#f59e0b', c2: '#ef4444',
+    desc: 'Vietnamesisches Baguette mit Poolish und Autolyse (Test 2): außen glasig-splitternd, innen watteweich. 8 Stück – passend für ein Blech mit 4 Rillen in 2 Durchgängen.',
+    time: 1050, serves: 8, level: 'Mittel', heat: 0, tags: ['Brot', 'Teig', 'Vegetarisch', 'Über Nacht'], techs: [],
+    groups: [
+      { name: 'Poolish (Vortag)', items: [
+        { q: 130, u: 'g', n: 'Backfein Weizenmehl glatt (W480)', cat: 'brot' },
+        { q: 70, u: 'g', n: 'Caputo Cuoco Mehl', cat: 'brot' },
+        { q: 200, u: 'g', n: 'Wasser', cat: 'vorrat', note: 'lauwarm' },
+        { q: 1, u: 'g', n: 'Trockenhefe', cat: 'brot', note: '1–2 g' }
+      ] },
+      { name: 'Autolyse (Backtag)', items: [
+        { q: 260, u: 'g', n: 'Backfein Weizenmehl glatt (W480)', cat: 'brot' },
+        { q: 140, u: 'g', n: 'Caputo Cuoco Mehl', cat: 'brot' },
+        { q: 240, u: 'g', n: 'Wasser', cat: 'vorrat' }
+      ] },
+      { name: 'Hauptteig', items: [
+        { q: 8, u: 'g', n: 'Trockenhefe', cat: 'brot' },
+        { q: 10, u: 'g', n: 'Zucker', cat: 'vorrat' },
+        { q: 9, u: 'g', n: 'Salz', cat: 'gewuerz', note: '9–10 g' },
+        { q: 20, u: 'g', n: 'Butter', cat: 'milch', note: 'weich, 15–20 g' }
+      ] }
+    ],
+    steps: [
+      { t: 'Poolish ansetzen (Vortag)', d: 'Mehl, lauwarmes Wasser und Hefe klumpenfrei verrühren. Abgedeckt bei Raumtemperatur anspringen lassen.', min: 120 },
+      { t: 'Über Nacht kühlen', d: 'Den Poolish über Nacht in den Kühlschrank stellen. Am Backtag ist er voller Bläschen und duftet säuerlich-malzig.' },
+      { t: 'Autolyse', d: 'Mehl und Wasser für die Autolyse nur grob mischen – ohne Hefe, Salz, Zucker und Butter. Abgedeckt ruhen lassen (45–60 Min.).', min: 50 },
+      { t: 'Hauptteig kneten', d: 'Poolish, restliche Hefe, Zucker und Salz zur Autolyse geben und 6–8 Minuten kneten. Die weiche Butter erst in den letzten 3–4 Minuten einarbeiten.', min: 7 },
+      { t: 'Stockgare', d: 'Abgedeckt warm gehen lassen, bis sich der Teig deutlich vergrößert hat (45–60 Min.).', min: 50 },
+      { t: 'Teilen', d: 'In 8 gleich große Stücke teilen, rund schleifen und abgedeckt entspannen lassen.', min: 10 },
+      { t: 'Formen', d: 'Ohne Nudelholz: mit den Händen sanft oval drücken (ca. 1 cm), von der langen Seite straff aufrollen, Naht festdrücken und die Enden spitz rollen (22–25 cm). 4 Stück in die Rillen des Blechs, 4 auf Backpapier.' },
+      { t: 'Stückgare & Ofen vorheizen', d: 'Richtig „puffy“ werden lassen (45–55 Min.). Inzwischen den Ofen auf 230 °C Ober-/Unterhitze vorheizen, eine leere feuerfeste Schale ganz unten mit aufheizen.', min: 50 },
+      { t: 'Backen (1. Ladung)', d: 'Längs einschneiden, kräftig mit Wasser einsprühen, Blech in den Ofen und 100 ml kochendes Wasser in die Schale gießen, Tür sofort zu. Nach 10 Minuten kurz öffnen, Dampf ablassen und 5–7 Minuten goldbraun fertig backen.', min: 10 },
+      { t: 'Backen (2. Ladung)', d: 'Die Teiglinge vom Backpapier aufs heiße Blech ziehen und genauso backen (Dampf nicht vergessen).', min: 10 },
+      { t: 'Abkühlen', d: 'Auf einem Gitter 10–15 Minuten abkühlen lassen – erst dann knistert die Kruste.', min: 15 }
+    ],
+    tips: [
+      { h: 'Mehl-Mischung', p: 'Caputo allein wird zäh, W480 allein zu schwach – die Mischung (65/35) bringt Elastizität und trotzdem eine zarte Krume.' },
+      { h: 'Glasige Kruste', p: 'Viel Dampf in den ersten Minuten, danach Dampf ablassen. So wird die Kruste dünn und splittert.' }
+    ],
+    swaps: []
   }
 ];
