@@ -85,7 +85,8 @@
   (function seedRecipes() {
     if (typeof SEED_RECIPES === 'undefined') return;
     const lvl = store.get('seeded', 0);
-    if (lvl >= 3) return;
+    const MAXV = Math.max(2, ...SEED_RECIPES.map(r => r.since || 0));
+    if (lvl >= MAXV) return;
     const list = store.get('user', []), hidden = store.get('hidden', []), del = store.get('deleted', {}), base = Date.now() - SEED_RECIPES.length * 1000;
     SEED_RECIPES.forEach((r, i) => {
       if (lvl >= 2 && !(r.since > lvl)) return; // ältere Start-Rezepte sind schon da (oder wurden bewusst gelöscht)
@@ -98,7 +99,7 @@
       list.push(copy);
     });
     list.forEach(r => { if (!r.img && /bolognese/i.test(r.title)) r.img = 'img/bolognese.jpg'; });
-    store.set('user', list); store.set('seeded', 3);
+    store.set('user', list); store.set('seeded', MAXV);
   })();
 
   /* ---------- Mengen ---------- */

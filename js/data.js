@@ -549,5 +549,82 @@ const SEED_RECIPES = [
       { h: 'Salz rechnen', p: 'Immer 1 % vom Tomatengewicht: 4 g auf eine 400-g-Dose, 50 g auf 5 kg Pelati. Mit den Portionen (= Dosen) rechnet das Rezept automatisch mit.' }
     ],
     swaps: []
+  },
+  // ---- Ab Version 4: Pizza mit Poolish und mit Autolyse ----
+  {
+    id: 'pizza-poolish', since: 4,
+    title: 'Pizza – Poolish', kind: 'Hauptgericht', emoji: '🫧', c1: '#2dd4bf', c2: '#3b82f6',
+    desc: 'Pizzateig mit 1:1-Vorteig: 300 g Mehl + 300 g Wasser reifen über Nacht, am Backtag kommen 700 g Mehl, 330 g Wasser und Salz dazu. 63 % Hydratation, 6 Ballen à 270 g.',
+    time: 1230, serves: 6, level: 'Mittel', heat: 0, tags: ['Pizza', 'Teig', 'Vegetarisch', 'Vorbereiten'], techs: [],
+    groups: [
+      { name: 'Poolish (Vortag)', items: [
+        { q: 300, u: 'g', n: 'Caputo Cuoco Mehl', cat: 'brot' },
+        { q: 300, u: 'g', n: 'Wasser', cat: 'vorrat', note: 'Raumtemperatur' },
+        { q: 1, u: 'g', n: 'Trockenhefe', cat: 'brot', note: '1–1,5 g (oder 3–4 g Frischhefe)' }
+      ] },
+      { name: 'Hauptteig (Backtag)', items: [
+        { q: 700, u: 'g', n: 'Caputo Cuoco Mehl', cat: 'brot', note: 'Restmehl' },
+        { q: 330, u: 'g', n: 'Wasser', cat: 'vorrat', note: 'kalt – gesamt 630 g' },
+        { q: 25, u: 'g', n: 'Salz', cat: 'gewuerz' }
+      ] },
+      { name: 'Zum Backen', items: [
+        { q: null, u: '', n: 'Semola (Hartweizengrieß)', cat: 'brot', note: 'zum Ausziehen' },
+        { q: null, u: '', n: 'Pizzasauce', cat: 'sonst', note: 'siehe Rezept „Pizzasauce (roh)“' },
+        { q: null, u: '', n: 'Belag nach Wunsch', cat: 'sonst' }
+      ] }
+    ],
+    steps: [
+      { t: 'Vortag · Poolish ansetzen', d: 'Trockenhefe im Wasser verrühren, die 300 g Mehl einrühren, bis ein dickflüssiger, blasiger Teig entsteht.' },
+      { t: 'Vortag · Anspringen lassen', d: 'Abgedeckt 1–2 Stunden bei Raumtemperatur anspringen lassen.', min: 90 },
+      { t: 'Vortag · Kalt reifen', d: '12–18 Stunden in den Kühlschrank stellen (alternativ komplett 12–16 Stunden bei kühler Raumtemperatur). Reif ist er, wenn er viele Bläschen hat, kuppelartig gewölbt ist und leicht wieder einfällt.' },
+      { t: 'Backtag · Hauptteig mischen', d: 'Den reifen Poolish mit dem kalten Restwasser (330 g) verrühren. Das restliche Mehl (700 g) dazugeben und grob vermengen.' },
+      { t: 'Backtag · Kurz ruhen', d: 'Den Teig 10–15 Minuten ruhen lassen.', min: 15 },
+      { t: 'Backtag · Salz einkneten', d: 'Das Salz (25 g) dazugeben und alles zu einem glatten, geschmeidigen Teig auskneten.' },
+      { t: 'Backtag · Stockgare', d: 'Den Teig 30–60 Minuten ruhen lassen, optional 1–2× Stretch & Fold.', min: 45 },
+      { t: 'Backtag · Ballen formen', d: 'In 6 Ballen à ca. 270 g teilen, rund schleifen und in die Teigbox legen.' },
+      { t: 'Backtag · Stückgare', d: 'Je nach Hefemenge und Temperatur 2–4 Stunden bis zur Backreife gehen lassen – oder für eine längere Führung kalt stellen und rechtzeitig akklimatisieren.', min: 180 },
+      { t: 'Backen', d: 'Die Ballen auf Semola ausziehen, belegen und im Pizzaofen backen.' }
+    ],
+    tips: [
+      { h: 'Reife erkennen', p: 'Viele Bläschen, kuppelartig gewölbt und fällt leicht wieder ein – dann ist der Poolish bereit.' },
+      { h: 'Im Vergleich', p: 'Poolish bringt Süße, gute Dehnbarkeit und eine schöne Kruste, ist aber weicher und klebriger zu handhaben als Biga.' }
+    ],
+    swaps: [
+      { h: 'Frischhefe', p: 'Statt 1–1,5 g Trockenhefe etwa 3–4 g Frischhefe verwenden.' },
+      { h: 'Ohne Kühlschrank', p: 'Den Poolish komplett 12–16 Stunden bei kühler Raumtemperatur reifen lassen – je wärmer, desto kürzer.' }
+    ]
+  },
+  {
+    id: 'pizza-autolyse', since: 4,
+    title: 'Pizza – Autolyse', kind: 'Hauptgericht', emoji: '💧', c1: '#06b6d4', c2: '#6366f1',
+    desc: 'Pizzateig ohne Vorteig: Mehl und Wasser ruhen erst, dann kommen Hefe und Salz dazu. Spart Knetzeit und macht den Teig sehr dehnbar. 63 % Hydratation, 6 Ballen à 270 g.',
+    time: 300, serves: 6, level: 'Mittel', heat: 0, tags: ['Pizza', 'Teig', 'Vegetarisch', 'Am selben Tag'], techs: [],
+    groups: [
+      { name: 'Teig', items: [
+        { q: 1000, u: 'g', n: 'Caputo Cuoco Mehl', cat: 'brot' },
+        { q: 630, u: 'g', n: 'Wasser', cat: 'vorrat', note: '63 % Hydratation' },
+        { q: 2, u: 'g', n: 'Trockenhefe', cat: 'brot', note: '2–3 g, je nach Dauer und Temperatur' },
+        { q: 25, u: 'g', n: 'Salz', cat: 'gewuerz' },
+        { q: null, u: '', n: 'Schluck Wasser', cat: 'vorrat', note: 'optional, 10–20 ml zum Anrühren der Hefe' }
+      ] },
+      { name: 'Zum Backen', items: [
+        { q: null, u: '', n: 'Semola (Hartweizengrieß)', cat: 'brot', note: 'zum Ausziehen' },
+        { q: null, u: '', n: 'Pizzasauce', cat: 'sonst', note: 'siehe Rezept „Pizzasauce (roh)“' },
+        { q: null, u: '', n: 'Belag nach Wunsch', cat: 'sonst' }
+      ] }
+    ],
+    steps: [
+      { t: 'Autolyse starten', d: 'Mehl und Wasser nur so lange mischen, bis kein trockenes Mehl mehr zu sehen ist – es muss kein glatter Teig sein.' },
+      { t: 'Ruhen lassen', d: 'Abgedeckt 30 Minuten bis 2 Stunden ruhen lassen.', min: 60 },
+      { t: 'Hefe & Salz einarbeiten', d: 'Die Trockenhefe (evtl. mit einem winzigen Schluck Wasser angerührt) und das Salz auf den Teig geben und gründlich einkneten, bis ein glatter, straffer Teig entsteht.' },
+      { t: 'Stockgare & Falten', d: 'Abgedeckt ruhen lassen und zwischendurch 1–2× Stretch & Fold machen, damit der Teig Spannung aufbaut.' },
+      { t: 'Ballen formen', d: 'In 6 Ballen à ca. 270 g portionieren, rund schleifen und in die Teigbox setzen.' },
+      { t: 'Stückgare', d: 'Bis zur gewünschten Lockerheit gehen lassen – bei Raumtemperatur meist 2–4 Stunden, je nach Hefe und Raumtemperatur.', min: 180 },
+      { t: 'Backen', d: 'Die Ballen ausziehen, belegen und im Pizzaofen backen.' }
+    ],
+    tips: [
+      { h: 'Im Vergleich', p: 'Autolyse spart Knetzeit und macht den Teig super dehnbar und geschmeidig – ideal, wenn du unkompliziert und ohne mehrtägigen Vorteig backen willst.' }
+    ],
+    swaps: []
   }
 ];

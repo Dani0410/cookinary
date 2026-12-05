@@ -37,33 +37,48 @@
         { h: 'Kaltstarre', p: 'Bei 3 °C gehen die Ballen kaum auf – das Volumen kommt erst beim Akklimatisieren bei Raumtemperatur.' },
         { h: 'Garprobe', p: 'Fingerdruck hinterlässt eine Delle, die langsam zurückfedert → startklar.' },
         { h: 'Kühlschrankgare', p: 'Geschlossene Teigboxen statt Frischhaltefolie – die Ballen können sich flach und rund ausbreiten.' },
-        { h: 'Einfrieren', p: 'Geformte Ballen 15–20 Min. anspringen lassen, rundherum dünn mit Öl bestreichen, locker aber luftdicht in Folie wickeln und sofort einfrieren. Durch das Öl geht die Folie später rückstandslos ab.' }
+        { h: 'Einfrieren', p: 'Geformte Ballen 15–20 Min. anspringen lassen, rundherum dünn mit Öl bestreichen, locker aber luftdicht in Folie wickeln und sofort einfrieren. Durch das Öl geht die Folie später rückstandslos ab.' },
+        { h: 'Kurzvergleich', p: 'Biga: stärkster Ofentrieb, tiefstes Aroma, entspanntester Ablauf über mehrere Tage. Poolish: Süße, Dehnbarkeit, schöne Kruste – aber weicher und klebriger. Autolyse: spart Knetzeit, sehr dehnbar – ohne mehrtägigen Vorteig.' }
       ],
       recipes: ['pizza-biga', 'pizzasauce-roh']
     },
     {
       id: 'poolish', name: 'Poolish', emoji: '🫧', unit: 'Ballen', c1: '#2dd4bf', c2: '#3b82f6',
-      desc: 'Flüssiger Vorteig 1:1 – dehnbar, knusprig, mild-süßlich. Dein Rezept kommt noch.',
+      desc: 'Flüssiger Vorteig 1:1 – 300 g Mehl + 300 g Wasser über Nacht, am Backtag der Hauptteig. 63 % Hydratation, Ballen à 270 g.',
       calc: Object.assign({}, CALC0, { method: 'poolish', pf: 30, ph: 100 }),
-      plan: [],
+      plan: [
+        { h: 20.5, t: 'Poolish ansetzen', d: 'Hefe im Wasser verrühren, 300 g Mehl einrühren – dickflüssig und blasig. 1–2 Std. bei Raumtemperatur anspringen lassen.' },
+        { h: 19, t: 'Poolish in den Kühlschrank', d: '12–18 Std. kalt reifen lassen, bis er blasig, gewölbt ist und leicht einfällt.' },
+        { h: 4, t: 'Hauptteig machen', d: 'Poolish mit 330 g kaltem Wasser verrühren, 700 g Mehl grob einmischen, 10–15 Min. ruhen, dann Salz einkneten.' },
+        { h: 3, t: 'Ballen formen', d: 'Nach 30–60 Min. Stockgare (optional 1–2× falten) 6 Ballen à 270 g schleifen, in die Teigbox.' },
+        { h: 0, t: 'Backen', d: 'Nach 2–4 Std. Stückgare ausziehen, belegen und backen.' }
+      ],
       know: [
         { h: 'Was es ist', p: 'Ein flüssiger Vorteig im Verhältnis 1:1 (gleich viel Mehl und Wasser, 100 % Hydratation) mit wenig Hefe, der 12–24 Stunden reift. Danach kommen restliches Mehl, Wasser und Salz dazu.' },
         { h: 'Wirkung im Versuch', p: 'Sehr gute Dehnbarkeit, knusprige Kruste und ein mild-süßliches Aroma.' },
-        { h: 'Erkenntnis', p: 'Im Hauptteig muss noch viel frisches Mehl eingeknetet werden und der Teig ist weicher und klebriger – deshalb hast du für Pizza zu Biga gewechselt.' }
+        { h: 'Reife erkennen', p: 'Viele Bläschen, kuppelartig gewölbt und fällt leicht wieder ein.' },
+        { h: 'Erkenntnis', p: 'Im Hauptteig muss noch viel frisches Mehl eingeknetet werden und der Teig ist weicher und klebriger – deshalb hast du für Pizza zu Biga gewechselt.' },
+        { h: 'Kurzvergleich', p: 'Biga: stärkster Ofentrieb, tiefstes Aroma, entspanntester Ablauf über mehrere Tage. Poolish: Süße, Dehnbarkeit, schöne Kruste – aber weicher und klebriger. Autolyse: spart Knetzeit, sehr dehnbar – ohne mehrtägigen Vorteig.' }
       ],
-      recipes: []
+      recipes: ['pizza-poolish', 'pizzasauce-roh']
     },
     {
       id: 'autolyse', name: 'Autolyse', emoji: '💧', unit: 'Ballen', c1: '#06b6d4', c2: '#6366f1',
-      desc: 'Mehl und Wasser vorab ruhen lassen – für geschmeidigen Teig, der beim Ausziehen nicht reißt. Dein Rezept kommt noch.',
-      calc: Object.assign({}, CALC0, { method: 'direkt', pf: 0, ph: 0 }),
-      plan: [],
-      know: [
-        { h: 'Was es ist', p: 'Mehl und Wasser ohne Hefe und Salz nur grob vermischen und ruhen lassen – meist 30 Minuten bis mehrere Stunden.' },
-        { h: 'Wirkung im Versuch', p: 'Das Mehl nimmt das Wasser vollständig auf, Enzyme wandeln Stärke in Zucker um, das Glutengerüst bildet sich ohne langes Kneten. Der Teig wird dehnbarer und reißt nicht.' },
-        { h: 'Erkenntnis', p: 'Super Basis für geschmeidige Teige – fürs volle, komplexe Aroma braucht es zusätzlich einen guten Vorteig.' }
+      desc: 'Mehl und Wasser ruhen erst ohne Hefe und Salz – geschmeidiger, sehr dehnbarer Teig am selben Tag. 63 % Hydratation, Ballen à 270 g.',
+      calc: Object.assign({}, CALC0, { method: 'direkt', pf: 0, ph: 0, yeast: 0.2 }),
+      plan: [
+        { h: 5, t: 'Autolyse starten', d: '1.000 g Mehl und 630 g Wasser mischen, bis kein trockenes Mehl mehr da ist. 30 Min.–2 Std. abgedeckt ruhen lassen.' },
+        { h: 4, t: 'Hefe & Salz einkneten', d: 'Hefe (evtl. mit einem Schluck Wasser) und 25 g Salz gründlich einkneten, bis der Teig glatt und straff ist. Stockgare mit 1–2× Stretch & Fold.' },
+        { h: 3, t: 'Ballen formen', d: '6 Ballen à 270 g rund schleifen, in die Teigbox setzen.' },
+        { h: 0, t: 'Backen', d: 'Nach 2–4 Std. Stückgare ausziehen, belegen und backen.' }
       ],
-      recipes: []
+      know: [
+        { h: 'Was es ist', p: 'Mehl und Wasser ohne Hefe und Salz nur grob vermischen und ruhen lassen – meist 30 Minuten bis mehrere Stunden. Hefe und Salz kommen erst danach dazu.' },
+        { h: 'Wirkung im Versuch', p: 'Das Mehl nimmt das Wasser vollständig auf, Enzyme wandeln Stärke in Zucker um, das Glutengerüst bildet sich ohne langes Kneten. Der Teig wird dehnbarer und reißt nicht.' },
+        { h: 'Erkenntnis', p: 'Super Basis für geschmeidige Teige – fürs volle, komplexe Aroma braucht es zusätzlich einen guten Vorteig.' },
+        { h: 'Kurzvergleich', p: 'Biga: stärkster Ofentrieb, tiefstes Aroma, entspanntester Ablauf über mehrere Tage. Poolish: Süße, Dehnbarkeit, schöne Kruste – aber weicher und klebriger. Autolyse: spart Knetzeit, sehr dehnbar – ohne mehrtägigen Vorteig.' }
+      ],
+      recipes: ['pizza-autolyse', 'pizzasauce-roh']
     },
     {
       id: 'banhmi', name: 'Bánh mì', emoji: '🥖', unit: 'Brote', c1: '#f59e0b', c2: '#ef4444',
