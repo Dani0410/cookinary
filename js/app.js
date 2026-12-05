@@ -773,9 +773,9 @@
   }
 
   /* ---------- Grundlagen ---------- */
-  let learn = { taste: 0, heat: 1, cut: 0 };
+  let learn = { taste: 0, heat: 1, cut: 0, sfam: '' };
   function pageLearn() {
-    const sections = [['geschmack', 'Geschmack'], ['zutaten', 'Zutaten'], ['techniken', 'Techniken'], ['hitze', 'Hitze'], ['schneiden', 'Schneiden'], ['werkzeuge', 'Rechner & Tabellen']];
+    const sections = [['geschmack', 'Geschmack'], ['gewuerze', 'Gewürze'], ['zutaten', 'Zutaten'], ['techniken', 'Techniken'], ['hitze', 'Hitze'], ['schneiden', 'Schneiden'], ['werkzeuge', 'Rechner & Tabellen']];
     let s = '<span class="eyebrow">Lernen</span><h1>Grundlagen</h1><p class="lead">Das Handwerk hinter jedem Rezept: Wie Geschmack funktioniert, welche Technik wofür gut ist und wie du richtig schneidest.</p>' +
       '<div class="chips jump">' + sections.map(([id, n]) => '<button class="chip" data-act="jump" data-v="' + id + '">' + n + '</button>').join('') + '</div>';
     // Geschmacksrad
@@ -789,6 +789,7 @@
     });
     wheel += '<circle class="wheel-c" cx="150" cy="150" r="56"/><text class="wheel-t" x="150" y="152" id="wt">' + TASTES[learn.taste].id + '</text><text class="wheel-s" x="150" y="174">Geschmack</text></svg>';
     s += '<section id="sec-geschmack"><div class="sec"><div><h2>Geschmack ausbalancieren</h2><p class="seclead">Tippe auf einen Bereich im Rad.</p></div></div><div class="lpanel reveal"><div class="wheelwrap">' + wheel + '<div id="tastebox">' + tasteBox() + '</div></div></div></section>';
+    if (typeof SPICES !== 'undefined') s += spiceSection();
     // Zutaten-Lexikon
     if (typeof INGREDIENTS !== 'undefined') s += '<section id="sec-zutaten"><div class="sec"><div><h2>Zutaten-Lexikon</h2><p class="seclead">Geschmack, Lagerung und Tricks. Tippe auf eine Zutat.</p></div></div><div class="ingrid">' +
       INGREDIENTS.map((z, i) => { const n = ingRecipes(z).length; return '<button class="icard reveal" style="--i:' + i + '" data-act="zutat" data-v="' + z.id + '"><span class="iimg"><img src="' + esc(z.img) + '" alt="" loading="lazy"></span><span class="itext"><b>' + esc(z.name) + '</b><small>' + esc(z.short) + '</small>' + (n ? '<em>' + ic('book') + 'In ' + n + (n === 1 ? ' Rezept' : ' Rezepten') + '</em>' : '') + '</span></button>'; }).join('') + '</div></section>';
@@ -813,6 +814,37 @@
     };
     $('#saltw').addEventListener('input', calc); $('#saltm').addEventListener('input', calc); calc();
     $('#heatr').addEventListener('input', e => { learn.heat = +e.target.value; $('#gaugewrap').outerHTML = gauge(); $('#gnum').textContent = 'Stufe ' + (learn.heat + 1) + ' von 4'; $('#heatbox').innerHTML = heatBox(); });
+  }
+  /* ---------- Gewürze ---------- */
+  const spiceRecipes = sp => allRecipes().filter(r => r.groups.some(g => g.items.some(it => { const n = it.n.toLowerCase(); return sp.match.some(w => n.includes(w)) && !(sp.id === 'kuemmel' && n.includes('kreuzkümmel')) && !(sp.id === 'pfeffer' && /piment|szechuan|sichuan|cayenne|pfefferschote/.test(n)) && !(sp.id === 'paprika' && n.includes('geräuchert')); })));
+  function spiceGrid() {
+    const list = SPICES.filter(x => !learn.sfam || x.fam === learn.sfam);
+    return list.map(x => { const f = SPICE_FAMS[x.fam]; return '<button class="spcard" style="--sc:' + f.c + '" data-act="spice" data-v="' + x.id + '"><b>' + esc(x.n) + '</b><small>' + esc(x.taste.split(/[.–]/)[0]) + '</small></button>'; }).join('');
+  }
+  function spiceSection() {
+    let s = '<section id="sec-gewuerze"><div class="sec"><div><h2>Gewürze</h2><p class="seclead">Wie du Gewürze kaufst, röstest, dosierst und kombinierst.</p></div></div>';
+    s += '<div class="spbasics">' + SPICE_BASICS.map((b, i) => '<div class="box reveal" style="--i:' + i + '"><div class="day">' + ic(b.icon) + esc(b.h) + '</div><p class="swap">' + esc(b.p) + '</p></div>').join('') + '</div>';
+    s += '<div class="sec sub"><div><h3>Gewürz-Lexikon</h3><p class="seclead">' + SPICES.length + ' Gewürze nach Aroma. Tippe auf eins für Details.</p></div></div>' +
+      '<div class="chips spfam"><button class="chip' + (!learn.sfam ? ' on' : '') + '" data-act="sfam" data-v="">Alle</button>' + Object.entries(SPICE_FAMS).map(([k, f]) => '<button class="chip' + (learn.sfam === k ? ' on' : '') + '" style="--sc:' + f.c + '" data-act="sfam" data-v="' + k + '"><i></i>' + esc(f.n) + '</button>').join('') + '</div>' +
+      '<div class="spgrid" id="spgrid">' + spiceGrid() + '</div>';
+    s += '<div class="sec sub"><div><h3>Gewürzmischungen zum Selbermachen</h3><p class="seclead">Frisch gemischt schmecken sie deutlich besser als fertig gekauft.</p></div></div><div class="spblends">' +
+      BLENDS.map((b, i) => '<div class="lpanel reveal spblend" style="--i:' + i + ';--sc:' + b.c + '"><span class="eyebrow">' + esc(b.from) + '</span><h3>' + esc(b.n) + '</h3><p class="swap">' + esc(b.use) + '</p>' +
+        '<details><summary>Mischung</summary><ul>' + b.mix.map(m => '<li>' + esc(m) + '</li>').join('') + '</ul><p class="sidenote">' + esc(b.how) + '</p></details></div>').join('') + '</div>';
+    s += '<div class="sec sub"><div><h3>Typisch für …</h3><p class="seclead">Welche Gewürze eine Küche ausmachen.</p></div></div><div class="spcuis">' +
+      CUISINES.map((c, i) => '<div class="box reveal" style="--i:' + i + '"><div class="day"><span class="spflag">' + c.e + '</span>' + esc(c.n) + '</div><div class="spchips">' + c.s.map(x => '<span>' + esc(x) + '</span>').join('') + '</div><p class="swap">' + esc(c.t) + '</p></div>').join('') + '</div>';
+    s += '<p class="sidenote spsrc">Zusammengefasst aus frei zugänglichen Quellen: ' + SPICE_SOURCES.map(x => '<a href="' + esc(x.u) + '" target="_blank" rel="noopener">' + esc(x.n) + '</a>').join(', ') + '.</p></section>';
+    return s;
+  }
+  function openSpice(id) {
+    const x = SPICES.find(y => y.id === id); if (!x) return;
+    const f = SPICE_FAMS[x.fam], rs = spiceRecipes(x);
+    openOverlay('<div class="modal small spmodal" style="--sc:' + f.c + '"><div class="mhead"><div><span class="eyebrow">' + esc(f.n) + '</span><h2>' + esc(x.n) + '</h2></div><button class="iconbtn flat" data-act="close" aria-label="Schließen">' + ic('x') + '</button></div><div class="zbody">' +
+      '<div class="tp-box"><small>Geschmack</small><p>' + esc(x.taste) + '</p></div>' +
+      '<div class="tp-box"><small>Passt zu</small><p>' + esc(x.pairs) + '</p></div>' +
+      '<div class="tp-box"><small>Gute Partner</small><p>' + esc(x.with) + '</p></div>' +
+      '<div class="tp-box"><small>So verwendest du es</small><p>' + esc(x.how) + '</p></div>' +
+      '<div class="tp-box"><small>Tipp</small><p>' + esc(x.tip) + '</p></div>' +
+      '<span class="tp-l">In deinen Rezepten</span>' + (rs.length ? '<div class="minirow">' + rs.map(r => '<a href="#/r/' + encodeURIComponent(r.id) + '" data-act="close">' + mini(r) + esc(r.title) + '</a>').join('') + '</div>' : '<p class="tp-text">Noch in keinem Rezept.</p>') + '</div></div>');
   }
   const ingRecipes = z => allRecipes().filter(r => r.groups.some(g => g.items.some(it => { const n = it.n.toLowerCase(); return z.match.some(w => n.includes(w)) && !(z.id === 'rote-zwiebel' && n.includes('frühlingszwiebel')); })));
   function openZutat(id) {
@@ -1053,6 +1085,8 @@
         toast(n ? n + ' Zutaten auf der Einkaufsliste' : 'Diese Woche ist kein Gericht geplant', 'cart');
       },
       zutat() { openZutat(el.dataset.v); },
+      spice() { openSpice(el.dataset.v); },
+      sfam() { learn.sfam = el.dataset.v; $('#spgrid').innerHTML = spiceGrid(); $$('.spfam .chip').forEach(c => c.classList.toggle('on', c.dataset.v === learn.sfam)); },
       iedit() { ingEdit = curPath()[1]; resetPantry(ingEdit); rerender(); },
       ecancel() { ingEdit = null; rerender(); },
       esave() { saveIngEdit(); },
