@@ -233,7 +233,7 @@
   }
   function route() {
     cleanups.forEach(f => { try { f(); } catch (e) { } }); cleanups = [];
-    closeOverlay();
+    if (!route.keepOverlay) closeOverlay(); route.keepOverlay = false;
     document.body.classList.remove('cooking');
     const [p, a] = curPath();
     const q = curQuery();
@@ -253,7 +253,7 @@
     route.keepScroll = false;
     reveal();
   }
-  function rerender() { const y = window.scrollY; route.keepScroll = true; route(); window.scrollTo(0, y); }
+  function rerender() { const y = window.scrollY; route.keepScroll = true; route.keepOverlay = !!$('#rchat'); route(); window.scrollTo(0, y); }
   function notFound() {
     app.innerHTML = '<span class="eyebrow">Hoppla</span><h1>Seite nicht gefunden</h1><p class="lead">Diese Seite gibt es nicht (mehr).</p><div class="btns" style="margin-top:18px"><a class="btn main" href="#/">Zur Startseite</a></div>';
   }
@@ -354,7 +354,7 @@
       '<button class="btn' + (isFav(r.id) ? ' on' : '') + '" data-act="fav" data-id="' + esc(r.id) + '">' + ic('heart') + (isFav(r.id) ? 'Favorit' : 'Merken') + '</button>' +
       '<button class="btn" data-act="toshop" data-id="' + esc(r.id) + '">' + ic('cart') + 'Einkaufsliste</button>' +
       '<button class="btn" data-act="toplan" data-id="' + esc(r.id) + '">' + ic('calendar') + 'Planen</button>' +
-      '<a class="btn" href="#/erstellen?r=' + encodeURIComponent(r.id) + '">' + ic('sparkles') + 'Mit KI verbessern</a>' +
+      '<button class="btn" data-rc="open" data-id="' + esc(r.id) + '">' + ic('sparkles') + 'Mit KI verbessern</button>' +
       '<a class="btn main" href="#/koch/' + encodeURIComponent(r.id) + '">' + ic('play') + 'Kochmodus</a></div>';
     if (r.tags && r.tags.length) s += '<div class="tagrow">' + r.tags.map(t => '<span>' + esc(t) + '</span>').join('') + '</div>';
     s += ingEdit === id ? '<div class="cols"><div class="sticky">' + ingEditor(r) + '</div>' : ('<div class="cols"><div class="sticky"><div class="sechead"><h2>Zutaten</h2><div class="btns"><button class="btn small" data-act="iedit">' + ic('edit') + 'Bearbeiten</button><button class="btn small' + (pantry.open ? ' on' : '') + '" data-act="pantry">' + ic('check') + 'Hab ich …</button><button class="btn small" data-act="ingreset" data-id="' + esc(r.id) + '">Zurücksetzen</button></div></div>' +

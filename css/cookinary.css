@@ -451,3 +451,21 @@
   .pstage .lpanel { padding: 14px; }
   .phead { flex-direction: column; gap: 6px; }
 }
+
+/* ---------- KI-Chat im Rezept ---------- */
+.overlay:has(.rchat) { padding: 0; place-items: stretch end; }
+.rchat { position: relative; width: min(540px, 100vw); height: 100%; height: 100dvh; display: flex; flex-direction: column; background: var(--panel); border-left: 1px solid var(--line); box-shadow: -30px 0 80px -30px rgba(0,0,0,.6); animation: rcin .3s var(--ease); }
+@keyframes rcin { from { transform: translateX(40px); opacity: 0; } }
+.rchead { display: flex; align-items: center; gap: 12px; padding: 16px 16px 14px 18px; border-bottom: 1px solid var(--line); }
+.rchead > div { flex: 1; min-width: 0; }
+.rchead h2 { margin: 2px 0 0; font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rchead .rprev-emo { width: 42px; height: 42px; font-size: 22px; flex: none; }
+.rchat .chatlog { padding: 18px; }
+.rchat .msg { max-width: 94%; }
+.rchat .chatform { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+.rcprop { margin-top: 12px; padding: 12px; border-radius: 16px; background: var(--panel); border: 1px solid var(--line); }
+.rcprop .pdiff { margin-top: 6px; }
+.rcprop .btns { margin-top: 10px; }
+.rcres { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 12px; padding: 10px 12px; border-radius: 14px; background: var(--panel); border: 1px solid var(--line); font-weight: 600; font-size: 14px; }
+.rcres span { flex: 1; min-width: 120px; }
+.rcres.ok svg { color: #10b981; width: 18px; height: 18px; }

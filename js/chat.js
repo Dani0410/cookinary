@@ -3,7 +3,7 @@
    an Google bzw. Anthropic geschickt – an niemanden sonst. */
 (function () {
   'use strict';
-  const { $, $$, esc, store, ic, allRecipes, getR, saveUserRecipe, normalizeRecipe, toast } = window.CK;
+  const { $, $$, esc, store, ic, allRecipes, getR, saveUserRecipe, normalizeRecipe, toast, fmtQ, fmtTime, openOverlay } = window.CK;
 
   const PROVIDERS = {
     gemini: { name: 'Gemini', models: ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-4-hydrogen', 'gemini-flash-latest'], def: 'gemini-3.5-flash-lite',
@@ -27,27 +27,28 @@
 
   const SCHEMA = '{"title":"","kind":"Hauptgericht","emoji":"🍝","desc":"","time":30,"serves":2,"level":"Leicht","heat":0,"tags":[""],"techs":[""],' +
     '"groups":[{"name":"Zutaten","items":[{"q":200,"u":"g","n":"Mehl","note":"","cat":"brot"}]}],"steps":[{"t":"Kurzer Titel","d":"Was zu tun ist","min":0}],"tips":[{"h":"","p":""}],"swaps":[{"h":"","p":""}]}';
+  const RULES = () => 'Regeln für den JSON-Block: kind ist eines von ' + KINDS.join(', ') + '. level ist Leicht, Mittel oder Anspruchsvoll. heat ist die Schärfe von 0 bis 4. ' +
+    'q ist eine Zahl oder null (bei „nach Geschmack“). cat ist eines von ' + Object.keys(SHOP_CATS).join(', ') + '. min ist die Minutenzahl für einen Timer oder 0. ' +
+    'techs enthält nur passende Werte aus: ' + TECHS.map(t => t.id).join(', ') + '. Im Schritttext darfst du diese Techniken mit {{id}} markieren, z. B. {{anbraten}}. ' +
+    'Schreibe die ganze Zubereitung in die Schritte, nicht in die Erklärung davor.\n' +
+    'Der JSON-Block muss gültiges JSON sein: Dezimalzahlen immer mit Punkt (z. B. 0.5, nie 0,5), gerade Anführungszeichen, keine Kommentare, kein Komma vor } oder ].\n';
   function systemPrompt() {
     return 'Du bist der Koch-Assistent von „Cookinary“, einem privaten Kochbuch. Du hilfst dabei, Rezepte zu verbessern, abzuwandeln, zu korrigieren und neue Rezepte zu erfinden. ' +
       'Antworte immer auf Deutsch, freundlich, konkret und eher knapp. Verwende metrische Einheiten (g, ml, EL, TL).\n\n' +
       'Wenn deine Antwort ein vollständiges Rezept enthält (neu oder überarbeitet), schreibe zuerst in wenigen Sätzen, was du gemacht oder geändert hast, ' +
       'und hänge dann am Ende GENAU EINEN Codeblock mit ```json an, der exakt diesem Aufbau folgt:\n' + SCHEMA + '\n' +
-      'Regeln für den JSON-Block: kind ist eines von ' + KINDS.join(', ') + '. level ist Leicht, Mittel oder Anspruchsvoll. heat ist die Schärfe von 0 bis 4. ' +
-      'q ist eine Zahl oder null (bei „nach Geschmack“). cat ist eines von ' + Object.keys(SHOP_CATS).join(', ') + '. min ist die Minutenzahl für einen Timer oder 0. ' +
-      'techs enthält nur passende Werte aus: ' + TECHS.map(t => t.id).join(', ') + '. Im Schritttext darfst du diese Techniken mit {{id}} markieren, z. B. {{anbraten}}. ' +
-      'Schreibe die ganze Zubereitung in die Schritte, nicht in die Erklärung davor.\n' +
-      'Der JSON-Block muss gültiges JSON sein: Dezimalzahlen immer mit Punkt (z. B. 0.5, nie 0,5), gerade Anführungszeichen, keine Kommentare, kein Komma vor } oder ].\n' +
+      RULES() +
       'Behaupte nie, ein Rezept sei gespeichert oder ins Kochbuch übernommen – das macht der Nutzer selbst über den Knopf „Ins Kochbuch übernehmen“ unter deiner Antwort.\n' +
       'Bei Fragen, Tipps oder Ideenlisten ohne vollständiges Rezept: kein JSON-Block.\n\n' +
       'Im Kochbuch stehen aktuell: ' + (allRecipes().map(r => r.title).join(', ') || 'noch keine Rezepte') + '.';
   }
 
   /* ---------- Anfragen ---------- */
-  async function callGemini(model, key, msgs) {
+  async function callGemini(model, key, msgs, sys) {
     const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent', {
       method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
       body: JSON.stringify({
-        systemInstruction: { parts: [{ text: systemPrompt() }] },
+        systemInstruction: { parts: [{ text: sys || systemPrompt() }] },
         contents: msgs.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.text }] })),
         generationConfig: { temperature: 0.8, maxOutputTokens: 8192 }
       })
@@ -60,16 +61,16 @@
     if (!text) throw new Error('Leere Antwort (' + (c.finishReason || 'unbekannt') + ').');
     return text;
   }
-  async function callClaude(model, key, msgs, withFallback) {
+  async function callClaude(model, key, msgs, withFallback, sys) {
     const useFb = withFallback !== false && /opus|sonnet/.test(model);
     const headers = { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' };
-    const body = { model, max_tokens: 16000, system: systemPrompt(), messages: msgs.map(m => ({ role: m.role, content: m.text })) };
+    const body = { model, max_tokens: 16000, system: sys || systemPrompt(), messages: msgs.map(m => ({ role: m.role, content: m.text })) };
     if (useFb) { headers['anthropic-beta'] = 'server-side-fallback-2026-07-01'; body.fallbacks = 'default'; }
     const res = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers, body: JSON.stringify(body) });
     const j = await res.json().catch(() => ({}));
     if (!res.ok) {
       const msg = (j.error && j.error.message) || 'Fehler ' + res.status;
-      if (useFb && res.status === 400 && /fallback|beta/i.test(msg)) return callClaude(model, key, msgs, false);
+      if (useFb && res.status === 400 && /fallback|beta/i.test(msg)) return callClaude(model, key, msgs, false, sys);
       throw new Error(msg);
     }
     if (j.stop_reason === 'refusal') throw new Error('Claude hat diese Anfrage abgelehnt. Formuliere sie bitte anders.');
@@ -227,6 +228,167 @@
   document.addEventListener('change', e => {
     if (e.target.id === 'aimodel') { const c = cfg(); c.model[c.provider] = e.target.value.trim() || PROVIDERS[c.provider].def; store.set('ai', c); }
   });
+
+  /* ---------- Chat direkt im Rezept ---------- */
+  const rc = { id: '', busy: '' };
+  const rcAll = () => store.get('rchat', {});
+  const rcMsgs = id => rcAll()[id] || [];
+  function rcSet(id, msgs) { const a = rcAll(); if (msgs.length) a[id] = msgs.slice(-30); else delete a[id]; store.set('rchat', a); }
+  const cleanR = r => { const c = JSON.parse(JSON.stringify(r)); ['id', 'c1', 'c2', 'created', 'example', 'img', 'updated', 'since'].forEach(k => delete c[k]); return c; };
+  const sig = r => JSON.stringify([r.title, r.serves, r.time, r.groups, r.steps, r.tips]);
+  function recipeSystem(r) {
+    const ctx = window.CKTEIG && CKTEIG.context ? CKTEIG.context(r.id) : '';
+    return 'Du bist der Koch-Assistent von „Cookinary“, einem privaten Kochbuch. Du hilfst gerade dabei, EIN bestimmtes Rezept zu verbessern. ' +
+      'Antworte immer auf Deutsch, freundlich, konkret und eher knapp. Verwende metrische Einheiten (g, ml, EL, TL).\n\n' +
+      'Das Rezept im aktuellen Stand:\n```json\n' + JSON.stringify(cleanR(r)) + '\n```\n' +
+      (ctx ? '\nHintergrund aus dem Teig-Bereich (Entwicklung und Versuchs-Notizen):\n' + ctx + '\n' : '') +
+      '\nWenn du konkrete Änderungen vorschlägst, schreib zuerst kurz als Stichpunkte, was du änderst und warum. ' +
+      'Hänge dann am Ende GENAU EINEN Codeblock mit ```json an, der das KOMPLETTE überarbeitete Rezept enthält – gleicher Aufbau wie oben, unveränderte Teile vollständig übernehmen, nichts weglassen. ' +
+      'Titel und Portionen bleiben gleich, außer der Nutzer will es anders.\n' + RULES() +
+      'Der Nutzer übernimmt deine Vorschläge selbst über den Knopf „Änderungen übernehmen“ – behaupte nie, das Rezept sei schon geändert.\n' +
+      'Bei reinen Fragen, Erklärungen oder wenn du erst nachfragen willst: kein JSON-Block.';
+  }
+  function flatIng(groups) {
+    const m = {};
+    (groups || []).forEach(g => (g.items || []).forEach(it => {
+      if (it.q == null || it.q === '') { const k0 = String(it.n).trim().toLowerCase() + '|-'; m[k0] = m[k0] || { n: it.n, u: '', q: null }; return; }
+      let u = String(it.u || '').trim(); if (u.toLowerCase() === 'ml') u = 'g';
+      const k = String(it.n).trim().toLowerCase() + '|' + u.toLowerCase();
+      if (!m[k]) m[k] = { n: it.n, u: it.u === 'ml' ? 'g' : u, q: 0 };
+      m[k].q += +it.q;
+    }));
+    return m;
+  }
+  const qs = (q, u) => q == null ? '' : ' ' + fmtQ(q, u) + (u ? ' ' + u : '');
+  function rdiff(a, b) {
+    const out = [];
+    if (a.title !== b.title) out.push(['du', 'Titel: ' + b.title]);
+    if (a.serves !== b.serves) out.push(['du', 'Portionen ' + a.serves + ' → ' + b.serves]);
+    if (a.time !== b.time) out.push(['du', 'Zeit ' + fmtTime(a.time) + ' → ' + fmtTime(b.time)]);
+    const A = flatIng(a.groups), B = flatIng(b.groups);
+    Object.keys(A).forEach(k => {
+      if (!B[k]) out.push(['dm', '– ' + A[k].n + qs(A[k].q, A[k].u)]);
+      else if (A[k].q != null && Math.abs(A[k].q - B[k].q) > 0.05) out.push(['du', B[k].n + qs(A[k].q, A[k].u) + ' →' + qs(B[k].q, B[k].u)]);
+    });
+    Object.keys(B).forEach(k => { if (!A[k]) out.push(['dp', '+ ' + B[k].n + qs(B[k].q, B[k].u)]); });
+    const sa = a.steps || [], sb = b.steps || [];
+    if (sa.length !== sb.length) out.push(['du', 'Schritte ' + sa.length + ' → ' + sb.length]);
+    else { const n = sb.filter((st, i) => st.t !== sa[i].t || st.d !== sa[i].d || (st.min || 0) !== (sa[i].min || 0)).length; if (n) out.push(['du', n + (n === 1 ? ' Schritt' : ' Schritte') + ' angepasst']); }
+    if (JSON.stringify(a.tips || []) !== JSON.stringify(b.tips || [])) out.push(['du', 'Tipps angepasst']);
+    return out;
+  }
+  // Kurzfassung der Erklärung (für den Prozess im Teig-Bereich)
+  const summaryOf = text => String(text).replace(/```[\s\S]*?```/g, '').replace(/\*\*/g, '').replace(/^\s*#+\s*/gm, '').split('\n').map(l => l.replace(/^\s*[-*•]\s+/, '– ').trim()).filter(Boolean).join('\n').slice(0, 600);
+  function rcMsgHtml(m, i, r) {
+    if (m.role === 'user') return '<div class="msg user"><p>' + esc(m.text).replace(/\n/g, '<br>') + '</p></div>';
+    if (m.err) return '<div class="msg ai err">' + ic('info') + '<div><b>Das hat nicht geklappt.</b><p>' + esc(m.text) + '</p></div></div>';
+    const raw = extractRecipe(m.text);
+    let card = '';
+    if (raw) {
+      if (m.applied) {
+        const canUndo = m.prev && sig(r) === m.sig;
+        card = '<div class="rcres ok">' + ic('check') + '<span>Ins Rezept übernommen</span>' + (canUndo ? '<button class="btn small" data-rc="undo" data-i="' + i + '">Rückgängig</button>' : '') + '</div>';
+      } else if (m.savedNew && getR(m.savedNew)) {
+        card = '<div class="rcres ok">' + ic('check') + '<span>Als neues Rezept gespeichert</span><a class="btn small" href="#/r/' + encodeURIComponent(m.savedNew) + '" data-act="close">Ansehen</a></div>';
+      } else {
+        const d = rdiff(r, normalizeRecipe(Object.assign({}, raw, { id: r.id })));
+        card = '<div class="rcprop"><small class="tp-l">Vorschlag – das würde sich ändern</small>' +
+          (d.length ? '<div class="pdiff"><div>' + d.map(x => '<span class="' + x[0] + '">' + esc(x[1]) + '</span>').join('') + '</div></div>' : '<p class="sidenote">Keine Änderungen an Zutaten oder Schritten erkannt.</p>') +
+          '<div class="btns"><button class="btn main small" data-rc="apply" data-i="' + i + '">' + ic('check') + 'Änderungen übernehmen</button><button class="btn small" data-rc="asnew" data-i="' + i + '">' + ic('plus') + 'Als neues Rezept</button></div></div>';
+      }
+    } else if (hasJsonBlock(m.text)) {
+      card = '<div class="rcres">⚠️ <span>Der Vorschlag konnte nicht gelesen werden.</span><button class="btn small" data-rc="idea" data-t="Bitte schick das überarbeitete Rezept nochmal als gültigen JSON-Block.">Nochmal anfordern</button></div>';
+    }
+    return '<div class="msg ai"><span class="ai-av">' + ic('sparkles') + '</span><div class="ai-body">' + md(m.text) + card + '</div></div>';
+  }
+  function rcRender() {
+    const log = $('#rclog'), r = getR(rc.id); if (!log || !r) return;
+    const msgs = rcMsgs(rc.id), busy = rc.busy === rc.id;
+    if (!getKey(cfg().provider)) {
+      log.innerHTML = '<div class="chatempty"><span class="ticon" style="--hc:#10b981">' + ic('key') + '</span><h3>Noch kein KI-Schlüssel</h3><p>Für den Chat brauchst du einmal einen kostenlosen Gemini-Schlüssel. Speichere ihn unter „Rezepte erstellen“ – danach geht es hier direkt los.</p>' +
+        '<a class="btn main" href="#/erstellen" data-act="close">' + ic('key') + 'Schlüssel speichern</a></div>';
+      return;
+    }
+    if (!msgs.length && !busy) {
+      const teig = window.CKTEIG && CKTEIG.context && CKTEIG.context(r.id);
+      const ideas = (teig ? ['Was sollte ich nach meinem letzten Versuch ändern?'] : []).concat(['Was kann ich an diesem Rezept verbessern?', 'Mehr Geschmack, ohne mehr Aufwand', 'Mach es etwas gesünder', 'Wie geht es schneller?']);
+      log.innerHTML = '<div class="chatempty"><span class="ticon" style="--hc:#10b981">' + ic('sparkles') + '</span><h3>Was soll besser werden?</h3><p>Die KI kennt das ganze Rezept' + (teig ? ' und deine Versuche aus dem Teig-Bereich' : '') + '. Vorschläge übernimmst du mit einem Klick – vorher siehst du genau, was sich ändert.</p>' +
+        '<div class="chips" style="justify-content:center">' + ideas.map(t => '<button class="chip" data-rc="idea" data-t="' + esc(t) + '">' + esc(t) + '</button>').join('') + '</div></div>';
+      return;
+    }
+    log.innerHTML = msgs.map((m, i) => rcMsgHtml(m, i, r)).join('') + (busy ? '<div class="msg ai"><span class="ai-av">' + ic('sparkles') + '</span><div class="ai-body typing"><i></i><i></i><i></i></div></div>' : '');
+    log.scrollTop = log.scrollHeight;
+  }
+  function openRecipeChat(id) {
+    const r = getR(id); if (!r) return;
+    rc.id = id;
+    const c = cfg();
+    openOverlay('<div class="rchat" id="rchat" role="dialog" aria-label="KI-Chat zum Rezept"><div class="rchead"><span class="rprev-emo">' + esc(r.emoji || '🍽️') + '</span><div><span class="eyebrow">KI-Koch · ' + esc(PROVIDERS[c.provider].name) + '</span><h2>' + esc(r.title) + '</h2></div>' +
+      '<button class="iconbtn flat" data-rc="clear" aria-label="Chat leeren" title="Chat leeren">' + ic('trash') + '</button><button class="iconbtn flat" data-act="close" aria-label="Schließen">' + ic('x') + '</button></div>' +
+      '<div class="chatlog" id="rclog"></div><form class="chatform" id="rcform"><div class="chatinrow"><textarea id="rcin" rows="2" placeholder="Was soll besser werden? (Enter = senden)"></textarea><button class="btn main" type="submit" aria-label="Senden">' + ic('send') + '</button></div></form></div>');
+    rcRender();
+    const inp = $('#rcin'); if (inp && matchMedia('(min-width: 700px)').matches) inp.focus();
+  }
+  async function rcSend(text) {
+    text = String(text || '').trim();
+    const id = rc.id, r = getR(id);
+    if (!text || !r || rc.busy) return;
+    const c = cfg(), key = getKey(c.provider), model = (c.model[c.provider] || PROVIDERS[c.provider].def).trim();
+    if (!key) { rcRender(); return; }
+    const msgs = rcMsgs(id); msgs.push({ role: 'user', text }); rcSet(id, msgs);
+    const inp = $('#rcin'); if (inp) inp.value = '';
+    rc.busy = id; rcRender();
+    try {
+      const hist = rcMsgs(id).filter(m => !m.err).map(m => ({ role: m.role, text: m.text })).slice(-16);
+      while (hist.length && hist[0].role !== 'user') hist.shift();
+      const sys = recipeSystem(getR(id) || r);
+      const answer = c.provider === 'gemini' ? await callGemini(model, key, hist, sys) : await callClaude(model, key, hist, true, sys);
+      const all = rcMsgs(id); all.push({ role: 'assistant', text: answer }); rcSet(id, all);
+    } catch (e) {
+      let t = e && e.message ? e.message : String(e);
+      if (/Failed to fetch|NetworkError|Load failed/i.test(t)) t = 'Keine Verbindung zum Server. Bist du online?';
+      const all = rcMsgs(id); all.push({ role: 'assistant', err: true, text: t }); rcSet(id, all);
+    }
+    rc.busy = ''; if (rc.id === id) rcRender();
+  }
+  function rcApply(i) {
+    const msgs = rcMsgs(rc.id), m = msgs[i], cur = getR(rc.id), raw = m && extractRecipe(m.text);
+    if (!raw || !cur) return;
+    const nr = normalizeRecipe(Object.assign({}, raw, { id: cur.id, c1: cur.c1, c2: cur.c2, created: cur.created, emoji: cur.emoji, img: cur.img }));
+    const full = Object.assign({}, cur, nr); if (!cur.img) delete full.img;
+    m.teig = window.CKTEIG && CKTEIG.snapshot ? CKTEIG.snapshot(cur.id, summaryOf(m.text)) : [];
+    m.prev = JSON.parse(JSON.stringify(cur));
+    saveUserRecipe(full);
+    if (store.get('off_' + cur.id, []).length) store.set('off_' + cur.id, []);
+    m.applied = true; m.sig = sig(full); rcSet(rc.id, msgs);
+    CK.refresh(); rcRender();
+    toast(m.teig.length ? 'Übernommen – der alte Stand liegt im Prozess' : 'Änderungen übernommen');
+  }
+  function rcUndo(i) {
+    const msgs = rcMsgs(rc.id), m = msgs[i];
+    if (!m || !m.prev) return;
+    saveUserRecipe(m.prev);
+    if (m.teig && m.teig.length && window.CKTEIG) CKTEIG.restore(m.teig);
+    m.applied = false; delete m.prev; delete m.sig; delete m.teig; rcSet(rc.id, msgs);
+    CK.refresh(); rcRender(); toast('Rückgängig gemacht');
+  }
+  document.addEventListener('click', e => {
+    const el = e.target.closest('[data-rc]');
+    if (!el) return;
+    const a = el.dataset.rc;
+    if (a === 'open') { e.preventDefault(); openRecipeChat(el.dataset.id); }
+    else if (a === 'idea') rcSend(el.dataset.t);
+    else if (a === 'apply') rcApply(+el.dataset.i);
+    else if (a === 'undo') rcUndo(+el.dataset.i);
+    else if (a === 'asnew') {
+      const msgs = rcMsgs(rc.id), m = msgs[+el.dataset.i], raw = m && extractRecipe(m.text); if (!raw) return;
+      const r = saveUserRecipe(normalizeRecipe(Object.assign({}, raw, { id: undefined })));
+      m.savedNew = r.id; rcSet(rc.id, msgs); rcRender(); toast('„' + r.title + '“ ist jetzt im Kochbuch', 'book');
+    }
+    else if (a === 'clear') { if (rcMsgs(rc.id).length && confirm('Chat zu diesem Rezept löschen?')) { rcSet(rc.id, []); rcRender(); } }
+  });
+  document.addEventListener('submit', e => { if (e.target.id === 'rcform') { e.preventDefault(); rcSend($('#rcin').value); } });
+  document.addEventListener('keydown', e => { if (e.target.id === 'rcin' && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); rcSend(e.target.value); } });
 
   // Kurze KI-Anfrage für andere Seiten (z. B. Ersatz-Zutaten). Antwortet mit JSON.
   window.CKAI = {

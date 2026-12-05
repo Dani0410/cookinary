@@ -377,6 +377,39 @@
     else { CK.refresh(); toast('Gespeichert'); }
   }
 
+  // Schnittstelle für den KI-Chat im Rezept
+  window.CKTEIG = {
+    // Vor einer KI-Änderung: den aktuellen Stand als Stufe im Prozess ablegen
+    snapshot(rid, change) {
+      const done = [];
+      doughs().forEach(d => {
+        const r = mainRecipe(d); if (!r || r.id !== rid) return;
+        const before = d.proc ? JSON.parse(JSON.stringify(d.proc)) : null;
+        const p = JSON.parse(JSON.stringify(procOf(d))), now = p.now || {};
+        p.stages.push({ id: 's' + Date.now().toString(36), title: now.title || 'Vorheriger Stand', date: now.date || iso(new Date()), status: now.status || '', change: now.change || '', result: now.result || '', recipe: snap(r) });
+        p.now = { title: 'KI-Überarbeitung', status: 'geplant', date: iso(new Date()), change: String(change || '').slice(0, 1000) };
+        d.proc = p; saveDough(d); done.push({ id: d.id, proc: before });
+      });
+      return done;
+    },
+    restore(list) {
+      (list || []).forEach(x => { const d = dough(x.id); if (!d) return; if (x.proc) d.proc = x.proc; else delete d.proc; saveDough(d); });
+    },
+    // Hintergrund für die KI: Entwicklung und Versuchs-Notizen der Ordner, zu denen das Rezept gehört
+    context(rid) {
+      return doughs().filter(d => (d.recipes || []).includes(rid)).map(d => {
+        const p = procOf(d), cut = (t, n) => String(t || '').replace(/\s+/g, ' ').slice(0, n);
+        const st = p.stages.map(x => '- ' + x.title + (x.status ? ' (' + (STATUS[x.status] || x.status) + ')' : '') + (x.change ? ': ' + cut(x.change, 300) : '') + (x.result ? ' → Ergebnis: ' + cut(x.result, 400) : '')).join('\n');
+        const nw = p.now || {};
+        const notes = notesOf(d.id).sort((a, b) => String(b.date).localeCompare(String(a.date))).slice(0, 5)
+          .map(n => '- ' + (n.date || '') + ' ' + (n.title || '') + (n.rating ? ' (' + n.rating + '/5 Sterne)' : '') + ': ' + cut(n.text, 500)).join('\n');
+        return 'Teig-Ordner „' + d.name + '“' + ((d.recipes || [])[0] === rid ? ' (Hauptrezept)' : '') + '.\n' +
+          (st ? 'Bisherige Stufen:\n' + st + '\n' : '') + (nw.title ? 'Aktueller Stand: ' + nw.title + (nw.status ? ' (' + (STATUS[nw.status] || nw.status) + ')' : '') + (nw.change ? ' – ' + cut(nw.change, 300) : '') + '\n' : '') +
+          (notes ? 'Versuchs-Notizen (neueste zuerst):\n' + notes : '');
+      }).join('\n\n');
+    }
+  };
+
   /* ---------- Versuche ---------- */
   const fmtDate = d => { const x = new Date(d + 'T12:00'); return isNaN(x) ? '' : x.toLocaleDateString('de-AT', { day: 'numeric', month: 'short', year: 'numeric' }); };
   const stars = n => '<span class="tstars" aria-label="' + (n || 0) + ' von 5">' + [1, 2, 3, 4, 5].map(i => '<i class="' + (i <= (n || 0) ? 'on' : '') + '">' + ic('star') + '</i>').join('') + '</span>';
