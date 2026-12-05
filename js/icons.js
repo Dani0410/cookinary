@@ -50,6 +50,9 @@ const ICONS = {
   bowl: '<path d="M3 11h18a9 9 0 0 1-18 0z"/><path d="M8 7.5c0-1.5 1.5-1.5 1.5-3M13 7.5c0-1.5 1.5-1.5 1.5-3"/>',
   salt: '<path d="M8 9h8l1 11H7z"/><path d="M8 9a4 4 0 0 1 8 0"/><path d="M11 5.5h.01M13 5h.01M12 3.5h.01"/>',
   dots: '<circle cx="5.5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="18.5" cy="12" r="1.2"/>',
+  pizza: '<path d="M12 21.5 3 6.8a17 17 0 0 1 18 0z"/><path d="M5.2 10.3a13 13 0 0 1 13.6 0"/><circle cx="10" cy="12.6" r="1.1"/><circle cx="14.2" cy="14" r="1.1"/><circle cx="12" cy="17.4" r="1"/>',
+  camera: '<path d="M4 8.5h3l1.6-2.5h6.8L17 8.5h3v10.5H4z"/><circle cx="12" cy="13.5" r="3.4"/>',
+  star: '<path d="m12 3.8 2.5 5.1 5.6.8-4 3.9.9 5.6-5-2.6-5 2.6.9-5.6-4-3.9 5.6-.8z"/>',
   info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.8h.01"/>'
 };
 function ic(name, cls) {

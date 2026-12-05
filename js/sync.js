@@ -10,7 +10,7 @@
   const FILE = 'cookinary-daten.json';
   const API = 'https://api.github.com';
   // Diese Daten werden synchronisiert (alles andere bleibt pro Gerät)
-  const SYNC_KEYS = ['user', 'hidden', 'favs', 'shop', 'plan', 'portions', 'seeded', 'deleted'];
+  const SYNC_KEYS = ['user', 'hidden', 'favs', 'shop', 'plan', 'portions', 'seeded', 'deleted', 'teig'];
   const isSynced = k => SYNC_KEYS.includes(k) || /^off_/.test(k);
 
   // Eigene Einstellungen direkt im localStorage (lösen selbst keinen Sync aus)
@@ -73,6 +73,27 @@
   const b64dec = s => new TextDecoder().decode(Uint8Array.from(atob(String(s).replace(/\s/g, '')), c => c.charCodeAt(0)));
   const filePath = () => '/repos/' + encodeURIComponent(cfg().owner) + '/' + encodeURIComponent(cfg().repo) + '/contents/' + FILE;
 
+  /* ---------- Fotos: eigene Dateien im Ordner fotos/ ---------- */
+  const fotoPath = name => '/repos/' + encodeURIComponent(cfg().owner) + '/' + encodeURIComponent(cfg().repo) + '/contents/fotos/' + encodeURIComponent(name);
+  const blobB64 = blob => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.onerror = () => rej(r.error); r.readAsDataURL(blob); });
+  const photoApi = {
+    async put(name, blob) {
+      try { await gh(fotoPath(name), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: 'Foto ' + name, content: await blobB64(blob) }) }); }
+      catch (e) { if (e.status !== 422) throw e; } // 422 = gibt es schon
+    },
+    async get(name) {
+      let res;
+      try { res = await fetch(API + fotoPath(name), { cache: 'no-store', headers: { Authorization: 'Bearer ' + token(), Accept: 'application/vnd.github.raw+json', 'X-GitHub-Api-Version': '2022-11-28' } }); }
+      catch (e) { const err = new Error('offline'); err.offline = true; throw err; }
+      if (!res.ok) { const err = new Error('Foto nicht gefunden'); err.status = res.status; throw err; }
+      return res.blob();
+    },
+    async del(name) {
+      try { const j = await gh(fotoPath(name)); await gh(fotoPath(name), { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: 'Foto gelöscht ' + name, sha: j.sha }) }); }
+      catch (e) { if (e.status !== 404) throw e; }
+    }
+  };
+
   async function readRemote() {
     try {
       const j = await gh(filePath());
@@ -122,10 +143,22 @@
     const keys = new Set(Object.keys(local).concat(Object.keys(remote)));
     keys.forEach(k => {
       if (k === 'user' || k === 'deleted') return;
+      if (k === 'teig') { const t = mergeTeig(parse(local.teig, null), parse(remote.teig, null)); if (t) out.teig = JSON.stringify(t); return; }
       const v = preferLocal ? (k in local ? local[k] : remote[k]) : (k in remote ? remote[k] : local[k]);
       if (v != null) out[k] = v;
     });
     return out;
+  }
+  // Teig-Versuche: wie Rezepte pro Eintrag zusammenführen, Löschungen merken
+  function mergeTeig(l, r) {
+    if (!l || !r) return l || r;
+    const del = Object.assign({}, r.del || {});
+    Object.entries(l.del || {}).forEach(([id, t]) => { if (!del[id] || del[id] < t) del[id] = t; });
+    const byId = {};
+    (r.notes || []).forEach(n => { byId[n.id] = n; });
+    (l.notes || []).forEach(n => { const o = byId[n.id]; if (!o || (n.updated || 0) > (o.updated || 0)) byId[n.id] = n; });
+    const notes = Object.values(byId).filter(n => !(del[n.id] && del[n.id] >= (n.updated || 0))).sort((a, b) => (a.created || 0) - (b.created || 0));
+    return { notes, del };
   }
   function applyLocal(data) {
     applying = true;
@@ -135,7 +168,7 @@
       Object.entries(data).forEach(([k, v]) => { if (isSynced(k) && typeof v === 'string') localStorage.setItem('ck_' + k, v); });
     } finally { applying = false; }
     const a = document.activeElement, typing = a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);
-    const busy = typing || /^#\/neu/.test(location.hash) || document.getElementById('iedit');
+    const busy = typing || /^#\/neu/.test(location.hash) || document.getElementById('iedit') || document.getElementById('teigform');
     if (busy) { CK.renderShell(); toast('Neue Daten vom anderen Gerät – nach dem Speichern aktualisiert', 'sync'); }
     else CK.refresh();
   }
@@ -157,7 +190,10 @@
   function sync(opts) {
     if (!configured()) return Promise.resolve(false);
     if (running) return running.then(() => sync(opts));
-    running = doSync(opts || {}).finally(() => { running = null; paintDots(); if (window.pageSync && location.hash === '#/sync') renderPage(); });
+    running = doSync(opts || {}).then(async ok => {
+      if (ok && window.CKPHOTO) { try { await CKPHOTO.flush(photoApi); } catch (e) { } }
+      return ok;
+    }).finally(() => { running = null; paintDots(); if (window.pageSync && location.hash === '#/sync') renderPage(); });
     return running;
   }
   async function doSync(opts) {
@@ -258,7 +294,7 @@
   });
 
   /* ---------- Wann synchronisiert wird ---------- */
-  window.CKSYNC = { state, sync, touch() { setMeta({ dirty: true, localUpdated: Date.now() }); sync(); } };
+  window.CKSYNC = { state, sync, configured, photo: { get: n => configured() ? photoApi.get(n) : Promise.reject(new Error('nicht verbunden')) }, touch() { setMeta({ dirty: true, localUpdated: Date.now() }); sync(); } };
   setTimeout(() => sync(), 800);                                                  // beim Öffnen
   document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); }); // zurück in die App
   window.addEventListener('online', () => sync());                               // wieder online

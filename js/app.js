@@ -83,16 +83,22 @@
   }
   // Einmalig: Startrezepte (mit Fotos) zu eigenen Rezepten machen
   (function seedRecipes() {
-    if (typeof SEED_RECIPES === 'undefined' || store.get('seeded', 0) >= 2) return;
-    const list = store.get('user', []), hidden = store.get('hidden', []), base = Date.now() - SEED_RECIPES.length * 1000;
+    if (typeof SEED_RECIPES === 'undefined') return;
+    const lvl = store.get('seeded', 0);
+    if (lvl >= 3) return;
+    const list = store.get('user', []), hidden = store.get('hidden', []), del = store.get('deleted', {}), base = Date.now() - SEED_RECIPES.length * 1000;
     SEED_RECIPES.forEach((r, i) => {
+      if (lvl >= 2 && !(r.since > lvl)) return; // ältere Start-Rezepte sind schon da (oder wurden bewusst gelöscht)
       const have = list.find(x => x.id === r.id);
       if (have) { if (!have.img && r.img) have.img = r.img; return; }
-      if (hidden.includes(r.id)) return;
-      list.push(Object.assign(JSON.parse(JSON.stringify(r)), { created: base + i * 1000 }));
+      if (hidden.includes(r.id) || del[r.id]) return;
+      const copy = Object.assign(JSON.parse(JSON.stringify(r)), { created: base + i * 1000 });
+      if (r.since) copy.updated = 1; // ganz alt markieren: eine Löschung auf einem anderen Gerät gewinnt immer
+      delete copy.since;
+      list.push(copy);
     });
     list.forEach(r => { if (!r.img && /bolognese/i.test(r.title)) r.img = 'img/bolognese.jpg'; });
-    store.set('user', list); store.set('seeded', 2);
+    store.set('user', list); store.set('seeded', 3);
   })();
 
   /* ---------- Mengen ---------- */
@@ -134,6 +140,7 @@
   }
 
   /* ---------- Datum ---------- */
+  const fmtTime = t => t < 90 ? t + ' Min' : t < 600 ? (Math.round(t / 30) / 2).toString().replace('.', ',') + ' Std' : Math.round(t / 60) + ' Std';
   const WD = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
   const WDL = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
   const pad = n => String(n).padStart(2, '0');
@@ -162,7 +169,7 @@
   }
   function card(r, i, wide) {
     return '<a class="card reveal' + (wide ? ' wide' : '') + '" style="--i:' + (i || 0) + '" href="#/r/' + encodeURIComponent(r.id) + '">' + ph(r) +
-      '<span class="pill">' + ic('clock') + r.time + ' Min</span>' +
+      '<span class="pill">' + ic('clock') + fmtTime(r.time) + '</span>' +
       '<button class="heart' + (isFav(r.id) ? ' on' : '') + '" data-act="fav" data-id="' + esc(r.id) + '" aria-label="Favorit">' + ic('heart') + '</button>' +
       '<div class="cap"><div class="kind">' + esc(r.kind) + (r.example ? ' · Beispiel' : '') + '</div><h3>' + esc(r.title) + '</h3>' + (wide ? '<p>' + esc(r.desc) + '</p>' : '') + '</div></a>';
   }
@@ -182,7 +189,7 @@
 
   /* ---------- Rahmen: Seitenleiste, Kopf, Leiste ---------- */
   const NAV = [
-    { g: 'Kochen', items: [['', 'home', 'Start'], ['rezepte', 'book', 'Rezepte'], ['erstellen', 'sparkles', 'Rezepte erstellen']] },
+    { g: 'Kochen', items: [['', 'home', 'Start'], ['rezepte', 'book', 'Rezepte'], ['erstellen', 'sparkles', 'Rezepte erstellen'], ['teig', 'pizza', 'Teig']] },
     { g: 'Planen', items: [['planer', 'calendar', 'Wochenplaner'], ['einkauf', 'cart', 'Einkaufsliste']] },
     { g: 'Lernen', items: [['grundlagen', 'learn', 'Grundlagen']] }
   ];
@@ -235,7 +242,8 @@
       '': pageStart, rezepte: pageList, r: () => pageRecipe(a), koch: () => pageCook(a), einkauf: pageShop,
       planer: pagePlan, grundlagen: pageLearn, technik: () => pageTech(a), neu: () => pageForm(a),
       erstellen: () => window.pageChat ? window.pageChat(app, q) : notFound(),
-      sync: () => window.pageSync ? window.pageSync(app) : notFound()
+      sync: () => window.pageSync ? window.pageSync(app) : notFound(),
+      teig: () => window.pageTeig ? window.pageTeig(app, q) : notFound()
     };
     (pages[p] || notFound)(q);
     renderShell();
@@ -269,14 +277,15 @@
     let s = '<h1 class="hello">' + hello + '! <span class="grad-text">Was kochen wir heute?</span></h1>';
     if (heroR.length) {
       s += '<section class="hero">' + heroR.map((r, i) => '<div class="slide' + (i ? '' : ' on') + '">' + (r.img ? '<img src="' + esc(r.img) + '" alt="">' : '<div class="slide-bg" style="--c1:' + esc(r.c1) + ';--c2:' + esc(r.c2) + '"><span>' + esc(r.emoji) + '</span></div>') +
-        '<div class="slide-text"><span class="eyebrow">' + esc(r.kind) + ' · ' + r.time + ' Min</span><h1>' + esc(r.title) + '</h1><p>' + esc(r.desc) + '</p>' +
+        '<div class="slide-text"><span class="eyebrow">' + esc(r.kind) + ' · ' + fmtTime(r.time) + '</span><h1>' + esc(r.title) + '</h1><p>' + esc(r.desc) + '</p>' +
         '<div class="btns"><a class="btn main" href="#/r/' + encodeURIComponent(r.id) + '">Rezept ansehen</a><a class="btn glass" href="#/koch/' + encodeURIComponent(r.id) + '">' + ic('play') + 'Kochen</a></div></div></div>').join('') +
         (heroR.length > 1 ? '<div class="dots">' + heroR.map((r, i) => '<button class="dot' + (i ? '' : ' on') + '" data-act="slide" data-i="' + i + '" aria-label="Bild ' + (i + 1) + '"></button>').join('') + '</div>' : '') + '</section>';
     }
     const tiles = [
       ['rezepte', 'book', 'Rezepte', rs.length + ' im Kochbuch'], ['erstellen', 'sparkles', 'Rezepte erstellen', 'Mit KI verbessern & erfinden'],
       ['planer', 'calendar', 'Wochenplaner', 'Was gibt es wann?'], ['einkauf', 'cart', 'Einkaufsliste', shopOpen ? shopOpen + ' offen' : 'Alles erledigt'],
-      ['grundlagen', 'learn', 'Grundlagen', 'Techniken, Schnitte, Hitze'], ['neu', 'plus', 'Rezept hinzufügen', 'Eigenes Rezept eintragen']];
+      ['grundlagen', 'learn', 'Grundlagen', 'Techniken, Schnitte, Hitze'], ['neu', 'plus', 'Rezept hinzufügen', 'Eigenes Rezept eintragen'],
+      ['teig', 'pizza', 'Teig', 'Rechner, Zeitplan, Versuche'], ['sync', 'sync', 'Synchronisieren', 'PC & Handy abgleichen']];
     s += '<div class="tiles">' + tiles.map((t, i) => '<a class="tile reveal" style="--i:' + i + '" href="#/' + t[0] + '"><span class="ti">' + ic(t[1]) + '</span><span><b>' + t[2] + '</b><small>' + t[3] + '</small></span></a>').join('') + '</div>';
     if (rs.every(r => r.example)) {
       s += '<div class="note reveal" style="margin-top:22px">Hier stehen gerade nur <b>Beispielrezepte</b>. Füge über <a class="term" href="#/neu">Rezept hinzufügen</a> deine eigenen hinzu oder lass dir im <a class="term" href="#/erstellen">Chat</a> eins erstellen. Beispiele kannst du auf der Rezeptseite ausblenden.</div>';
@@ -337,7 +346,7 @@
     let s = '<section class="banner" style="--c1:' + esc(r.c1) + ';--c2:' + esc(r.c2) + '"><div class="bimg' + (r.img ? ' has-img' : '') + '">' + (r.img ? '<img src="' + esc(r.img) + '" alt="">' : '<span>' + esc(r.emoji) + '</span>') + '</div>' +
       '<a class="btn glass small back" href="#/rezepte">' + ic('left') + 'Rezepte</a>' +
       '<div class="banner-text"><span class="eyebrow">' + esc(r.kind) + (r.example ? ' · Beispielrezept' : '') + '</span><h1>' + esc(r.title) + '</h1><p>' + esc(r.desc) + '</p></div></section>';
-    s += '<div class="actions"><span class="meta">' + ic('clock') + r.time + ' Min</span>' +
+    s += '<div class="actions"><span class="meta">' + ic('clock') + fmtTime(r.time) + '</span>' +
       '<span class="meta">' + ic('users') + '<button data-act="por" data-d="-1" aria-label="Weniger">−</button><span id="pn">' + fmtQ(n, '') + '</span> Port.<button data-act="por" data-d="1" aria-label="Mehr">+</button></span>' +
       '<span class="meta">' + ic('chef') + esc(r.level) + '</span><span class="meta">' + heatm(r.heat, ['mild', 'leicht scharf', 'scharf', 'sehr scharf', 'feurig'][r.heat] || '') + '</span>' +
       '<span class="spacer"></span>' +
@@ -726,7 +735,7 @@
       '<div class="dplist">' + (sItems.length ? sItems.map((x, i) => {
         const r = x.k === 'r' ? getR(x.id) : null;
         return '<div class="dpitem' + (x.done ? ' done' : '') + '"><input type="checkbox" data-act="plandone" data-day="' + planSel + '" data-i="' + i + '"' + (x.done ? ' checked' : '') + ' aria-label="Erledigt">' +
-          (r ? '<a class="dpdish" href="#/r/' + encodeURIComponent(r.id) + '">' + mini(r, 'big') + '<span><b>' + esc(r.title) + '</b><small>' + r.time + ' Min · ' + esc(r.kind) + '</small></span></a>' : '<span class="dpnote">' + esc(x.t || 'Rezept gelöscht') + '</span>') +
+          (r ? '<a class="dpdish" href="#/r/' + encodeURIComponent(r.id) + '">' + mini(r, 'big') + '<span><b>' + esc(r.title) + '</b><small>' + fmtTime(r.time) + ' · ' + esc(r.kind) + '</small></span></a>' : '<span class="dpnote">' + esc(x.t || 'Rezept gelöscht') + '</span>') +
           '<button class="x" data-act="plandel" data-day="' + planSel + '" data-i="' + i + '" aria-label="Entfernen">×</button></div>';
       }).join('') : '<p class="dpempty">Für diesen Tag ist noch nichts geplant.</p>') + '</div>' +
       '<button class="btn main" data-act="pick" data-day="' + planSel + '">' + ic('plus') + 'Gericht wählen</button>' +
@@ -748,7 +757,7 @@
     const draw = () => {
       const w = $('#pickq').value.toLowerCase();
       const list = rs.filter(r => (r.title + ' ' + r.kind + ' ' + (r.tags || []).join(' ')).toLowerCase().includes(w));
-      $('#pickres').innerHTML = list.length ? list.map(r => '<button class="pick" data-act="pickr" data-id="' + esc(r.id) + '" data-day="' + day + '">' + (r.img ? '<span class="pickph"><img src="' + esc(r.img) + '" alt="" loading="lazy"></span>' : '<span class="pickph mini-emo big" style="--c1:' + esc(r.c1) + ';--c2:' + esc(r.c2) + '">' + esc(r.emoji) + '</span>') + '<span><b>' + esc(r.title) + '</b><small>' + r.time + ' Min · ' + esc(r.kind) + '</small></span></button>').join('') : '<p class="dpempty">Kein Rezept gefunden.</p>';
+      $('#pickres').innerHTML = list.length ? list.map(r => '<button class="pick" data-act="pickr" data-id="' + esc(r.id) + '" data-day="' + day + '">' + (r.img ? '<span class="pickph"><img src="' + esc(r.img) + '" alt="" loading="lazy"></span>' : '<span class="pickph mini-emo big" style="--c1:' + esc(r.c1) + ';--c2:' + esc(r.c2) + '">' + esc(r.emoji) + '</span>') + '<span><b>' + esc(r.title) + '</b><small>' + fmtTime(r.time) + ' · ' + esc(r.kind) + '</small></span></button>').join('') : '<p class="dpempty">Kein Rezept gefunden.</p>';
     };
     $('#pickq').addEventListener('input', draw); draw(); $('#pickq').focus();
   }
@@ -923,7 +932,7 @@
     const draw = () => {
       const w = $('#palq').value.trim().toLowerCase();
       const pages = NAV.flatMap(g => g.items).concat([['neu', 'plus', 'Rezept hinzufügen']]).filter(p => !w || p[2].toLowerCase().includes(w)).map(p => ({ g: 'Seiten', h: '#/' + p[0], t: p[2], s: '', i: p[1] }));
-      const rs = allRecipes().filter(r => !w || (r.title + ' ' + r.kind + ' ' + (r.tags || []).join(' ') + ' ' + r.groups.flatMap(g => g.items.map(x => x.n)).join(' ')).toLowerCase().includes(w)).map(r => ({ g: 'Rezepte', h: '#/r/' + encodeURIComponent(r.id), t: r.title, s: r.time + ' Min · ' + r.kind, r }));
+      const rs = allRecipes().filter(r => !w || (r.title + ' ' + r.kind + ' ' + (r.tags || []).join(' ') + ' ' + r.groups.flatMap(g => g.items.map(x => x.n)).join(' ')).toLowerCase().includes(w)).map(r => ({ g: 'Rezepte', h: '#/r/' + encodeURIComponent(r.id), t: r.title, s: fmtTime(r.time) + ' · ' + r.kind, r }));
       const ts = TECHS.filter(t => !w || (t.name + ' ' + t.short).toLowerCase().includes(w)).map(t => ({ g: 'Techniken', h: '#/technik/' + t.id, t: t.name, s: t.short, i: t.icon }));
       items = (w ? rs.concat(ts, pages) : pages.concat(rs.slice(0, 5)));
       sel = Math.min(sel, Math.max(0, items.length - 1));
@@ -1102,7 +1111,7 @@
   });
 
   window.addEventListener('hashchange', route);
-  window.CK = { $, $$, esc, store, ic, allRecipes, getR, saveUserRecipe, normalizeRecipe, toast, onLeave, ingLine, fmtQ, refresh: () => rerender(), renderShell: () => renderShell() };
+  window.CK = { $, $$, esc, store, ic, allRecipes, getR, saveUserRecipe, normalizeRecipe, toast, onLeave, ingLine, fmtQ, fmtTime, iso, openOverlay, closeOverlay, addToShop, planAdd, refresh: () => rerender(), renderShell: () => renderShell() };
   document.addEventListener('DOMContentLoaded', route);
   if (document.readyState !== 'loading') setTimeout(route, 0);
 })();

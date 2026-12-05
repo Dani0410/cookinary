@@ -479,5 +479,75 @@ const SEED_RECIPES = [
       { h: 'Schnelle Version', p: '2 Dosen weiße Bohnen (abgespült) nehmen und nur 25 Minuten köcheln.' },
       { h: 'Vegetarisch', p: 'Fleisch weglassen und am Ende einen Schuss Olivenöl und Zitronensaft dazugeben.' }
     ]
+  },
+  // ---- Ab Version 3: Pizza (aus deinen Gemini-Versuchen) ----
+  {
+    id: 'pizza-biga', since: 3,
+    title: 'Neapolitanische Pizza – 100 % Biga', kind: 'Hauptgericht', emoji: '🍕', c1: '#22c55e', c2: '#0ea5e9',
+    desc: 'Dein finaler Pizzateig: 63 % Hydratation, Ballen à 270 g, Caputo Cuoco. Das ganze Mehl steckt im Biga – über 68 Stunden kalt geführt, für tiefes Aroma und starken Ofentrieb.',
+    time: 4080, serves: 6, level: 'Anspruchsvoll', heat: 0, tags: ['Pizza', 'Teig', 'Vegetarisch', 'Vorbereiten'], techs: [],
+    groups: [
+      { name: 'Biga (Tag 1)', items: [
+        { q: 1000, u: 'g', n: 'Caputo Cuoco Mehl', cat: 'brot', note: 'die komplette Mehlmenge' },
+        { q: 460, u: 'g', n: 'Wasser', cat: 'vorrat', note: 'kalt – 46 % Hydratation' },
+        { q: 1, u: 'g', n: 'Trockenhefe', cat: 'brot' }
+      ] },
+      { name: 'Hauptteig (Tag 3)', items: [
+        { q: 170, u: 'g', n: 'Wasser', cat: 'vorrat', note: 'eiskalt' },
+        { q: 25, u: 'g', n: 'Salz', cat: 'gewuerz' }
+      ] },
+      { name: 'Zum Backen (Tag 4)', items: [
+        { q: null, u: '', n: 'Semola (Hartweizengrieß)', cat: 'brot', note: 'zum Ausziehen' },
+        { q: null, u: '', n: 'Pizzasauce', cat: 'sonst', note: 'siehe Rezept „Pizzasauce (roh)“' },
+        { q: null, u: '', n: 'Belag nach Wunsch', cat: 'sonst' }
+      ] }
+    ],
+    steps: [
+      { t: 'Tag 1 · Hefe lösen', d: 'Die Trockenhefe im kalten Wasser für den Biga (46 % der Mehlmenge) vollständig auflösen.' },
+      { t: 'Tag 1 · Biga grob mischen', d: 'Das Hefewasser zum Mehl geben und 3–5 Minuten mit den Händen vermengen. Nicht glatt kneten! Die Masse soll trocken, bröselig und unfertig aussehen – wie grobe Streusel. Lose Mehlreste am Schüsselboden sind normal.', min: 5 },
+      { t: 'Tag 1 · Anspringen lassen', d: 'Schüssel oder Box abdecken und 2 Stunden bei Raumtemperatur stehen lassen, damit die Hefe leicht aktiv wird.', min: 120 },
+      { t: 'Tag 1–3 · Kalt reifen', d: 'Den Biga bei konstant 3 °C in den Kühlschrank stellen und bis Tag 3 ruhen lassen. Kein Eingreifen nötig – die Hefe arbeitet sehr langsam, Glutengerüst und Gäraromen entwickeln sich.' },
+      { t: 'Tag 3 · Biga zerkleinern', d: 'Den kalten Biga in walnussgroße Stücke in die Rührschüssel zupfen.' },
+      { t: 'Tag 3 · Anlösen', d: 'Das eiskalte Restwasser dazugeben, die Biga-Stücke darin einweichen und verkneten, bis sie sich verbinden.' },
+      { t: 'Tag 3 · Kneten', d: 'Das Salz dazugeben und alles kräftig zu einem glatten, kompakten, geschmeidigen Teig auskneten.' },
+      { t: 'Tag 3 · Ruhen & Falten', d: 'Den Teig abgedeckt 20 Minuten bei Raumtemperatur ruhen lassen. Danach 1–2 Durchgänge Stretch & Fold (dehnen und falten), um Spannung aufzubauen.', min: 20 },
+      { t: 'Tag 3 · Ballen formen', d: 'Den Teig in 270-g-Stücke teilen, stramm rund schleifen und mit etwas Abstand in eine geschlossene Teigbox legen. Sofort wieder bei 3 °C in den Kühlschrank (kalte Stückgare).' },
+      { t: 'Tag 4 · Akklimatisieren', d: 'Die Teigbox 2 bis 2,5 Stunden vor dem Backen aus dem Kühlschrank holen und geschlossen bei Raumtemperatur stehen lassen. Erst jetzt erwacht die Hefe: Die Ballen entspannen sich, werden weich und gewinnen an Volumen.', min: 120 },
+      { t: 'Tag 4 · Garprobe', d: 'Leicht mit dem Finger auf einen Teigling drücken: Bleibt eine Delle, die langsam zurückfedert, ist der Teig startklar.' },
+      { t: 'Tag 4 · Ausziehen & backen', d: 'Die Ballen vorsichtig auf Semola ausziehen, dabei den Rand nicht plattdrücken. Belegen und bei maximaler Hitze (ca. 450–475 °C) im Pizzaofen backen.' }
+    ],
+    tips: [
+      { h: 'Kaltstarre', p: 'Bei 3 °C gehen die Ballen im Kühlschrank kaum sichtbar auf. Das ist richtig so – das Volumen kommt erst beim Akklimatisieren.' },
+      { h: 'Teigboxen statt Folie', p: 'Für die Kühlschrankgare geschlossene Teigboxen nutzen, keine Frischhaltefolie – so breiten sich die Ballen ungehindert flach und rund aus.' },
+      { h: 'Einfrieren', p: 'Geformte Ballen 15–20 Minuten anspringen lassen, rundherum dünn mit Öl bestreichen, locker luftdicht in Folie wickeln und sofort einfrieren. Durch das Öl lässt sich die Folie später rückstandslos abziehen.' },
+      { h: 'Zeitplan', p: 'Beispiel: Dienstag 18:30 Biga ansetzen, Donnerstag 16:00 Hauptteig, Freitag 12:00 aus dem Kühlschrank, 14:00 backen. Im Bereich „Teig“ rechnet der Zeitplaner das für deinen Backtermin aus.' }
+    ],
+    swaps: [
+      { h: 'Frischhefe', p: 'Statt 1 g Trockenhefe etwa 3 g Frischhefe pro kg Mehl verwenden.' },
+      { h: 'Große Menge (3 kg)', p: 'Für 18 Ballen einfach die Portionen auf 18 stellen: 3.000 g Mehl, 1.380 g + 510 g Wasser, 3 g Hefe, 75 g Salz.' }
+    ]
+  },
+  {
+    id: 'pizzasauce-roh', since: 3,
+    title: 'Pizzasauce (roh)', kind: 'Beilage', emoji: '🍅', c1: '#34d399', c2: '#2563eb',
+    desc: 'Die neapolitanische Sauce ohne Kochen: nur geschälte Tomaten, genau 1 % Salz und Basilikum. Sie gart in 90 Sekunden im Ofen auf der Pizza.',
+    time: 5, serves: 1, level: 'Leicht', heat: 0, tags: ['Pizza', 'Vegan', 'Ohne Kochen'], techs: [],
+    groups: [
+      { name: 'Sauce (1 Dose)', items: [
+        { q: 400, u: 'g', n: 'geschälte Tomaten (Pelati)', cat: 'vorrat', note: 'Mutti oder Oro di Parma' },
+        { q: 4, u: 'g', n: 'Salz', cat: 'gewuerz', note: 'genau 1 % vom Tomatengewicht' },
+        { q: null, u: '', n: 'frisches Basilikum', cat: 'gemuese', note: 'nach Wunsch, gezupft' }
+      ] }
+    ],
+    steps: [
+      { t: 'Mischen', d: 'Tomaten in eine Schüssel geben, Salz und nach Wunsch gezupfte Basilikumblätter dazugeben.' },
+      { t: 'Zerdrücken', d: 'Nur grob mit den Händen oder einer Gabel zerdrücken. Niemals pürieren – zerschlagene Kerne machen die Sauce bitter und wässrig.' },
+      { t: 'Roh auftragen', d: 'Die Sauce kalt auf den ausgezogenen Teig streichen. Sie kocht im Ofen in rund 90 Sekunden perfekt durch.' }
+    ],
+    tips: [
+      { h: 'Tomatenwahl', p: 'Mutti Pelati haben die beste Balance aus Süße und Säure und sind sämig, ohne viel wässrigen Saft.' },
+      { h: 'Salz rechnen', p: 'Immer 1 % vom Tomatengewicht: 4 g auf eine 400-g-Dose, 50 g auf 5 kg Pelati. Mit den Portionen (= Dosen) rechnet das Rezept automatisch mit.' }
+    ],
+    swaps: []
   }
 ];
