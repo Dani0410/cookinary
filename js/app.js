@@ -243,7 +243,7 @@
       planer: pagePlan, grundlagen: pageLearn, technik: () => pageTech(a), neu: () => pageForm(a),
       erstellen: () => window.pageChat ? window.pageChat(app, q) : notFound(),
       sync: () => window.pageSync ? window.pageSync(app) : notFound(),
-      teig: () => window.pageTeig ? window.pageTeig(app, q) : notFound()
+      teig: () => window.pageTeig ? window.pageTeig(app, q, a) : notFound()
     };
     (pages[p] || notFound)(q);
     renderShell();

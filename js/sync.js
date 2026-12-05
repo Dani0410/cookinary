@@ -152,13 +152,15 @@
   // Teig-Versuche: wie Rezepte pro Eintrag zusammenführen, Löschungen merken
   function mergeTeig(l, r) {
     if (!l || !r) return l || r;
-    const del = Object.assign({}, r.del || {});
-    Object.entries(l.del || {}).forEach(([id, t]) => { if (!del[id] || del[id] < t) del[id] = t; });
-    const byId = {};
-    (r.notes || []).forEach(n => { byId[n.id] = n; });
-    (l.notes || []).forEach(n => { const o = byId[n.id]; if (!o || (n.updated || 0) > (o.updated || 0)) byId[n.id] = n; });
-    const notes = Object.values(byId).filter(n => !(del[n.id] && del[n.id] >= (n.updated || 0))).sort((a, b) => (a.created || 0) - (b.created || 0));
-    return { notes, del };
+    const mdel = (a, b) => { const o = Object.assign({}, a || {}); Object.entries(b || {}).forEach(([id, t]) => { if (!o[id] || o[id] < t) o[id] = t; }); return o; };
+    const mlist = (la, ra, del) => {
+      const byId = {};
+      (ra || []).forEach(n => { byId[n.id] = n; });
+      (la || []).forEach(n => { const o = byId[n.id]; if (!o || (n.updated || 0) > (o.updated || 0)) byId[n.id] = n; });
+      return Object.values(byId).filter(n => !(del[n.id] && del[n.id] >= (n.updated || 0))).sort((a, b) => (a.created || 0) - (b.created || 0) || String(a.id).localeCompare(String(b.id)));
+    };
+    const del = mdel(r.del, l.del), ddel = mdel(r.ddel, l.ddel);
+    return { v: Math.max(l.v || 0, r.v || 0), notes: mlist(l.notes, r.notes, del), del, doughs: mlist(l.doughs, r.doughs, ddel), ddel };
   }
   function applyLocal(data) {
     applying = true;
@@ -168,7 +170,7 @@
       Object.entries(data).forEach(([k, v]) => { if (isSynced(k) && typeof v === 'string') localStorage.setItem('ck_' + k, v); });
     } finally { applying = false; }
     const a = document.activeElement, typing = a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);
-    const busy = typing || /^#\/neu/.test(location.hash) || document.getElementById('iedit') || document.getElementById('teigform');
+    const busy = typing || /^#\/neu/.test(location.hash) || document.getElementById('iedit') || document.querySelector('#teigform, #doughform');
     if (busy) { CK.renderShell(); toast('Neue Daten vom anderen Gerät – nach dem Speichern aktualisiert', 'sync'); }
     else CK.refresh();
   }

@@ -1,21 +1,104 @@
 /* Cookinary – Bereich „Teig“
-   Rechner (Biga / Poolish / direkt), Zeitplaner, Methoden-Wissen und Versuchs-Notizen mit Fotos.
-   Versuche werden unter „teig“ gespeichert und mitsynchronisiert, Fotos über photos.js. */
+   Übersicht mit Teig-Ordnern (Biga, Poolish, Autolyse, Bánh mì … und eigene).
+   Jeder Ordner hat Rechner, Zeitplan, Wissen, verknüpfte Rezepte und eigene Versuche mit Fotos.
+   Gespeichert unter „teig“ (wird synchronisiert): { notes, del, doughs, ddel }.
+   Die Start-Ordner stehen unten in SEED – geänderte Ordner landen in „doughs“. */
 (function () {
   'use strict';
-  const { $, $$, esc, store, ic, toast, iso, openOverlay, closeOverlay, addToShop, planAdd, getR } = window.CK;
+  const { $, $$, esc, store, ic, toast, iso, openOverlay, closeOverlay, addToShop, planAdd, getR, allRecipes, saveUserRecipe, normalizeRecipe, ingLine, fmtTime } = window.CK;
   const nf = (v, d) => Number(v).toLocaleString('de-AT', { maximumFractionDigits: d || 0, minimumFractionDigits: 0 });
   const num = (v, d) => { const n = parseFloat(String(v).replace(',', '.')); return isFinite(n) ? n : d; };
-  const TABS = [['rechner', 'scale', 'Rechner'], ['zeitplan', 'clock', 'Zeitplan'], ['methoden', 'learn', 'Methoden'], ['versuche', 'camera', 'Versuche']];
+  const TABS = [['rechner', 'scale', 'Rechner'], ['zeitplan', 'clock', 'Zeitplan'], ['wissen', 'learn', 'Wissen'], ['rezept', 'book', 'Rezept'], ['versuche', 'camera', 'Versuche']];
   const METHODS = {
-    biga: { name: 'Biga', pf: 100, ph: 46, pre: 'Biga (Tag 1)', main: 'Hauptteig (Tag 3)' },
-    poolish: { name: 'Poolish', pf: 30, ph: 100, pre: 'Poolish (Vortag)', main: 'Hauptteig' },
+    biga: { name: 'Biga', pf: 100, ph: 46, pre: 'Biga', main: 'Hauptteig' },
+    poolish: { name: 'Poolish', pf: 30, ph: 100, pre: 'Poolish', main: 'Hauptteig' },
     direkt: { name: 'Direkt', pf: 0, ph: 0, pre: '', main: 'Teig' }
   };
-  const DEF = { mode: 'mehl', flour: 1000, n: 6, w: 270, hyd: 63, salt: 2.5, yeast: 0.1, ytype: 'trocken', method: 'biga', pf: 100, ph: 46 };
-  let appEl = null, tab = store.get('teigtab', 'rechner');
-  const calcCfg = () => Object.assign({}, DEF, store.get('teigcalc', {}));
-  const teig = () => { const t = store.get('teig', null) || {}; return { notes: Array.isArray(t.notes) ? t.notes : [], del: t.del || {} }; };
+  const CALC0 = { mode: 'mehl', flour: 1000, n: 6, w: 270, hyd: 63, salt: 2.5, yeast: 0.1, ytype: 'trocken', method: 'biga', pf: 100, ph: 46 };
+
+  /* ---------- Start-Ordner ---------- */
+  const SEED = [
+    {
+      id: 'biga', name: 'Biga', emoji: '🍕', unit: 'Ballen', c1: '#22c55e', c2: '#0ea5e9',
+      desc: 'Dein Favorit: 100 % Biga, 63 % Hydratation, Ballen à 270 g, Caputo Cuoco – rund 68 Stunden kalt geführt.',
+      calc: Object.assign({}, CALC0),
+      plan: [
+        { h: 67.5, t: 'Biga ansetzen', d: 'Hefe im kalten Wasser lösen, mit dem Mehl nur grob zu Streuseln mischen.' },
+        { h: 65.5, t: 'Biga in den Kühlschrank', d: 'Nach 2 Std. bei Raumtemperatur ab zu konstant 3 °C.' },
+        { h: 22, t: 'Hauptteig machen', d: 'Biga zupfen, eiskaltes Restwasser, dann Salz – glatt kneten. 20 Min. ruhen, 1–2× falten.' },
+        { h: 21, t: 'Ballen formen & kalt stellen', d: 'Ballen schleifen, in die Teigbox, zurück zu 3 °C.' },
+        { h: 2, t: 'Teigbox aus dem Kühlschrank', d: '2–2,5 Std. geschlossen bei Raumtemperatur akklimatisieren lassen.' },
+        { h: 0, t: 'Backen', d: 'Garprobe machen, auf Semola ausziehen, bei 450–475 °C backen.' }
+      ],
+      know: [
+        { h: 'Was es ist', p: 'Fester Vorteig: das ganze Mehl mit 46 % Wasser und der Hefe nur grob zu Streuseln gemischt – nicht kneten. Reift kalt bei 3 °C.' },
+        { h: 'Wirkung im Versuch', p: 'Mehr Struktur, tieferes Gäraroma, stärkster Ofentrieb und sehr bekömmlich.' },
+        { h: 'Erkenntnis', p: 'Bester Ablauf: Die Ballen werden am Vortag geformt, am Backtag holst du nur noch die Box aus dem Kühlschrank.' },
+        { h: 'Kaltstarre', p: 'Bei 3 °C gehen die Ballen kaum auf – das Volumen kommt erst beim Akklimatisieren bei Raumtemperatur.' },
+        { h: 'Garprobe', p: 'Fingerdruck hinterlässt eine Delle, die langsam zurückfedert → startklar.' },
+        { h: 'Kühlschrankgare', p: 'Geschlossene Teigboxen statt Frischhaltefolie – die Ballen können sich flach und rund ausbreiten.' },
+        { h: 'Einfrieren', p: 'Geformte Ballen 15–20 Min. anspringen lassen, rundherum dünn mit Öl bestreichen, locker aber luftdicht in Folie wickeln und sofort einfrieren. Durch das Öl geht die Folie später rückstandslos ab.' }
+      ],
+      recipes: ['pizza-biga', 'pizzasauce-roh']
+    },
+    {
+      id: 'poolish', name: 'Poolish', emoji: '🫧', unit: 'Ballen', c1: '#2dd4bf', c2: '#3b82f6',
+      desc: 'Flüssiger Vorteig 1:1 – dehnbar, knusprig, mild-süßlich. Dein Rezept kommt noch.',
+      calc: Object.assign({}, CALC0, { method: 'poolish', pf: 30, ph: 100 }),
+      plan: [],
+      know: [
+        { h: 'Was es ist', p: 'Ein flüssiger Vorteig im Verhältnis 1:1 (gleich viel Mehl und Wasser, 100 % Hydratation) mit wenig Hefe, der 12–24 Stunden reift. Danach kommen restliches Mehl, Wasser und Salz dazu.' },
+        { h: 'Wirkung im Versuch', p: 'Sehr gute Dehnbarkeit, knusprige Kruste und ein mild-süßliches Aroma.' },
+        { h: 'Erkenntnis', p: 'Im Hauptteig muss noch viel frisches Mehl eingeknetet werden und der Teig ist weicher und klebriger – deshalb hast du für Pizza zu Biga gewechselt.' }
+      ],
+      recipes: []
+    },
+    {
+      id: 'autolyse', name: 'Autolyse', emoji: '💧', unit: 'Ballen', c1: '#06b6d4', c2: '#6366f1',
+      desc: 'Mehl und Wasser vorab ruhen lassen – für geschmeidigen Teig, der beim Ausziehen nicht reißt. Dein Rezept kommt noch.',
+      calc: Object.assign({}, CALC0, { method: 'direkt', pf: 0, ph: 0 }),
+      plan: [],
+      know: [
+        { h: 'Was es ist', p: 'Mehl und Wasser ohne Hefe und Salz nur grob vermischen und ruhen lassen – meist 30 Minuten bis mehrere Stunden.' },
+        { h: 'Wirkung im Versuch', p: 'Das Mehl nimmt das Wasser vollständig auf, Enzyme wandeln Stärke in Zucker um, das Glutengerüst bildet sich ohne langes Kneten. Der Teig wird dehnbarer und reißt nicht.' },
+        { h: 'Erkenntnis', p: 'Super Basis für geschmeidige Teige – fürs volle, komplexe Aroma braucht es zusätzlich einen guten Vorteig.' }
+      ],
+      recipes: []
+    },
+    {
+      id: 'banhmi', name: 'Bánh mì', emoji: '🥖', unit: 'Brote', c1: '#f59e0b', c2: '#ef4444',
+      desc: 'Vietnamesisches Baguette – luftig mit hauchdünner Kruste. Wartet auf dein Rezept (Rechner-Werte sind Platzhalter).',
+      calc: Object.assign({}, CALC0, { method: 'direkt', pf: 0, ph: 0, flour: 500, w: 100, hyd: 65, salt: 2, yeast: 1 }),
+      plan: [], know: [], recipes: []
+    }
+  ];
+
+  /* ---------- Daten ---------- */
+  function data() {
+    const t = store.get('teig', null) || {};
+    return { v: t.v || 2, notes: Array.isArray(t.notes) ? t.notes : [], del: t.del || {}, doughs: Array.isArray(t.doughs) ? t.doughs : [], ddel: t.ddel || {} };
+  }
+  const save = t => store.set('teig', t);
+  // Gespeicherte Ordner + Start-Ordner, die noch nicht geändert oder gelöscht wurden
+  function doughs() {
+    const t = data(), out = t.doughs.slice();
+    SEED.forEach((s, i) => { if (!out.some(d => d.id === s.id) && !t.ddel[s.id]) out.push(Object.assign(JSON.parse(JSON.stringify(s)), { created: i + 1 })); });
+    return out.sort((a, b) => (a.created || 0) - (b.created || 0));
+  }
+  const dough = id => doughs().find(d => d.id === id);
+  function saveDough(d) {
+    const t = data(); d.updated = Date.now(); if (!d.created) d.created = Date.now();
+    const i = t.doughs.findIndex(x => x.id === d.id);
+    if (i >= 0) t.doughs[i] = d; else t.doughs.push(d);
+    save(t);
+  }
+  const notesOf = id => data().notes.filter(n => (n.dough || 'biga') === id);
+  // Rechner-Werte: Ordner-Standard, auf diesem Gerät angepasst
+  function calcCfg(d) {
+    let local = store.get('teigcalc_' + d.id, null);
+    if (!local && d.id === 'biga') local = store.get('teigcalc', null); // alter Stand
+    return Object.assign({}, CALC0, d.calc || {}, local || {});
+  }
 
   /* ---------- Rechnen ---------- */
   function calc(c) {
@@ -26,20 +109,18 @@
     const m = METHODS[c.method] || METHODS.biga;
     const pf = c.method === 'direkt' ? 0 : Math.min(100, Math.max(0, c.pf)) / 100, ph = c.ph / 100;
     const preFlour = flour * pf, preWater = preFlour * ph, water = flour * hyd;
-    return {
-      m, flour, total, water, salt: flour * salt, yeast: flour * yeast,
-      preFlour, preWater, mainFlour: flour - preFlour, mainWater: water - preWater,
-      balls: c.mode === 'ballen' ? c.n : Math.floor(total / c.w), rest: c.mode === 'ballen' ? 0 : total - Math.floor(total / c.w) * c.w
-    };
+    const balls = c.mode === 'ballen' ? c.n : Math.floor(total / c.w);
+    return { m, flour, total, water, salt: flour * salt, yeast: flour * yeast, preFlour, preWater, mainFlour: flour - preFlour, mainWater: water - preWater, balls, rest: c.mode === 'ballen' ? 0 : total - balls * c.w };
   }
   const g = v => nf(Math.round(v)) + ' g';
   const gy = v => (v < 10 ? nf(Math.round(v * 10) / 10, 1) : nf(Math.round(v))) + ' g';
   const yName = c => c.ytype === 'frisch' ? 'Frischhefe' : 'Trockenhefe';
+  const unitOf = d => d.unit || 'Ballen';
 
-  function resultHtml(c) {
+  function resultHtml(d, c) {
     const r = calc(c);
     const row = (n, v, note) => '<div class="trow"><span>' + n + (note ? '<small>' + note + '</small>' : '') + '</span><b>' + v + '</b></div>';
-    let s = '<div class="tsum"><div><b class="grad-text">' + r.balls + '</b><small>Ballen à ' + nf(c.w) + ' g</small></div><div><b>' + g(r.total) + '</b><small>Teig gesamt' + (r.rest >= 1 ? ' · ' + g(r.rest) + ' Rest' : '') + '</small></div><div><b>' + g(r.flour) + '</b><small>Mehl</small></div></div>';
+    let s = '<div class="tsum"><div><b class="grad-text">' + r.balls + '</b><small>' + esc(unitOf(d)) + ' à ' + nf(c.w) + ' g</small></div><div><b>' + g(r.total) + '</b><small>Teig gesamt' + (r.rest >= 1 ? ' · ' + g(r.rest) + ' Rest' : '') + '</small></div><div><b>' + g(r.flour) + '</b><small>Mehl</small></div></div>';
     if (c.method !== 'direkt') {
       s += '<div class="tgroup"><h4>' + esc(r.m.pre) + '</h4>' + row('Mehl', g(r.preFlour), nf(c.pf) + ' % der Mehlmenge') +
         row('Wasser', g(r.preWater), (c.method === 'biga' ? 'kalt · ' : '') + nf(c.ph) + ' % Hydratation') + row(yName(c), gy(r.yeast), 'die ganze Hefe') + '</div>';
@@ -56,79 +137,81 @@
   function seg(k, opts, v) {
     return '<div class="seg small">' + opts.map(([val, l]) => '<button type="button" data-tg="set" data-k="' + k + '" data-v="' + val + '" class="' + (v === val ? 'on' : '') + '">' + l + '</button>').join('') + '</div>';
   }
-  function pageRechner() {
-    const c = calcCfg();
+  const KEYS = ['mode', 'flour', 'n', 'w', 'hyd', 'salt', 'yeast', 'ytype', 'method', 'pf', 'ph'];
+  const sameCalc = (a, b) => KEYS.every(k => String(a[k]) === String(b[k]));
+  function tabRechner(d) {
+    const c = calcCfg(d), std = Object.assign({}, CALC0, d.calc || {});
     return '<div class="tcalc"><div class="lpanel">' +
-      '<span class="tp-l">Rechnen nach</span>' + seg('mode', [['mehl', 'Mehlmenge'], ['ballen', 'Teigballen']], c.mode) +
-      '<div class="fgrid tf">' + (c.mode === 'mehl' ? field('flour', 'Mehl', c.flour, 50, 'g') : field('n', 'Anzahl Ballen', c.n, 1, 'Stk')) + field('w', 'Ballengewicht', c.w, 5, 'g') +
+      '<span class="tp-l">Rechnen nach</span>' + seg('mode', [['mehl', 'Mehlmenge'], ['ballen', esc(unitOf(d))]], c.mode) +
+      '<div class="fgrid tf">' + (c.mode === 'mehl' ? field('flour', 'Mehl', c.flour, 50, 'g') : field('n', 'Anzahl ' + esc(unitOf(d)), c.n, 1, 'Stk')) + field('w', 'Gewicht pro Stück', c.w, 5, 'g') +
       field('hyd', 'Hydratation', c.hyd, 0.5, '%') + field('salt', 'Salz', c.salt, 0.1, '%') + '</div>' +
       '<span class="tp-l">Hefe</span>' + seg('ytype', [['trocken', 'Trockenhefe'], ['frisch', 'Frischhefe']], c.ytype) +
       '<div class="fgrid tf">' + field('yeast', 'Hefe (vom Mehl)', c.yeast, 0.01, '%') + '</div>' +
       '<span class="tp-l">Methode</span>' + seg('method', [['biga', 'Biga'], ['poolish', 'Poolish'], ['direkt', 'Direkt']], c.method) +
-      (c.method !== 'direkt' ? '<div class="fgrid tf">' + field('pf', 'Mehl im Vorteig', c.pf, 5, '%') + field('ph', 'Vorteig-Hydratation', c.ph, 1, '%') + '</div>' : '<p class="sidenote">Tipp: Mehl und Wasser vorab 30 Min. ruhen lassen (Autolyse), dann Hefe und Salz dazu.</p>') +
-      '<button class="btn small tlink" data-tg="reset">Auf mein Rezept zurücksetzen</button></div>' +
-      '<div class="lpanel tres"><h3>' + ic('scale') + 'Deine Mengen</h3><div id="tresult">' + resultHtml(c) + '</div>' +
-      '<div class="btns"><button class="btn main" data-tg="shop">' + ic('cart') + 'Auf die Einkaufsliste</button><button class="btn" data-tg="save-calc">' + ic('camera') + 'Als Versuch notieren</button></div>' +
-      (getR('pizza-biga') ? '<a class="term tlink" href="#/r/pizza-biga">Zum Rezept „Neapolitanische Pizza – 100 % Biga“ →</a>' : '') + '</div></div>';
+      (c.method !== 'direkt' ? '<div class="fgrid tf">' + field('pf', 'Mehl im Vorteig', c.pf, 5, '%') + field('ph', 'Vorteig-Hydratation', c.ph, 1, '%') + '</div>' : '') +
+      '<div class="btns tbtns" id="tstd">' + stdButtons(c, std) + '</div></div>' +
+      '<div class="lpanel tres"><h3>' + ic('scale') + 'Deine Mengen</h3><div id="tresult">' + resultHtml(d, c) + '</div>' +
+      '<div class="btns"><button class="btn main" data-tg="shop">' + ic('cart') + 'Auf die Einkaufsliste</button><button class="btn" data-tg="save-calc">' + ic('camera') + 'Als Versuch notieren</button></div></div></div>';
+  }
+  function stdButtons(c, std) {
+    return sameCalc(c, std) ? '<span class="sidenote">' + ic('check') + ' Standardwerte dieses Ordners</span>'
+      : '<button class="btn small" data-tg="reset">Auf Standard zurücksetzen</button><button class="btn small" data-tg="setstd">Als Standard speichern</button>';
   }
 
   /* ---------- Zeitplan ---------- */
-  const STEPS = [
-    { h: -67.5, t: 'Biga ansetzen', d: 'Hefe im kalten Wasser lösen, mit dem Mehl nur grob zu Streuseln mischen.' },
-    { h: -65.5, t: 'Biga in den Kühlschrank', d: 'Nach 2 Std. bei Raumtemperatur ab zu konstant 3 °C.' },
-    { h: -22, t: 'Hauptteig machen', d: 'Biga zupfen, eiskaltes Restwasser, dann Salz – glatt kneten. 20 Min. ruhen, 1–2× falten.' },
-    { h: -21, t: 'Ballen formen & kalt stellen', d: 'Ballen schleifen, in die Teigbox, zurück zu 3 °C.' },
-    { h: -2, t: 'Teigbox aus dem Kühlschrank', d: '2–2,5 Std. geschlossen bei Raumtemperatur akklimatisieren lassen.' },
-    { h: 0, t: 'Backen', d: 'Garprobe machen, auf Semola ausziehen, bei 450–475 °C backen.' }
-  ];
-  function defaultBake() {
-    const d = new Date(); d.setHours(14, 0, 0, 0);
-    do { d.setDate(d.getDate() + 1); } while (d.getDay() !== 5 || d - Date.now() < 68 * 3600e3);
-    return d;
-  }
-  const toLocalInput = d => iso(d) + 'T' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
-  function bakeDate() {
-    const v = store.get('teigbake', '');
-    const d = v ? new Date(v) : null;
-    return d && !isNaN(d) ? d : defaultBake();
-  }
   const WDS = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
   const hm = d => String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
-  function schedule() { const b = bakeDate(); return STEPS.map(s => Object.assign({}, s, { at: new Date(b.getTime() + s.h * 3600e3) })); }
-  function pageZeitplan() {
-    const b = bakeDate(), list = schedule(), now = Date.now();
+  const toLocalInput = d => iso(d) + 'T' + hm(d);
+  const lead = d => Math.max(0, ...(d.plan || []).map(s => +s.h || 0));
+  function defaultBake(d) {
+    const x = new Date(); x.setHours(14, 0, 0, 0);
+    const need = lead(d) * 3600e3;
+    if (d.id === 'biga') { do { x.setDate(x.getDate() + 1); } while (x.getDay() !== 5 || x - Date.now() < need); return x; }
+    while (x - Date.now() < need) x.setDate(x.getDate() + 1);
+    return x;
+  }
+  function bakeDate(d) {
+    const v = store.get('teigbake_' + d.id, '') || (d.id === 'biga' ? store.get('teigbake', '') : '');
+    const x = v ? new Date(v) : null;
+    return x && !isNaN(x) ? x : defaultBake(d);
+  }
+  function schedule(d) { const b = bakeDate(d); return (d.plan || []).slice().sort((a, c) => c.h - a.h).map(s => Object.assign({}, s, { at: new Date(b.getTime() - s.h * 3600e3) })); }
+  function tabZeitplan(d) {
+    if (!(d.plan || []).length) return '<div class="empty">Für ' + esc(d.name) + ' gibt es noch keinen Zeitplan.<div class="btns" style="justify-content:center;margin-top:14px"><button class="btn main" data-tg="editd">' + ic('edit') + 'Schritte hinzufügen</button></div></div>';
+    const b = bakeDate(d), list = schedule(d), now = Date.now();
     const next = list.find(s => s.at > now);
     const late = list[0].at < now && b > now;
     return '<div class="tplan"><div class="lpanel"><label class="f">Wann willst du backen?<input type="datetime-local" id="tbake" value="' + toLocalInput(b) + '"></label>' +
-      '<p class="sidenote">Gerechnet nach deinem Rezept: 100 % Biga, rund 68 Stunden kalt geführt bei 3 °C.</p>' +
-      (late ? '<p class="syncerr">' + ic('info') + 'Für diesen Termin hättest du den Biga schon ansetzen müssen. Wähle einen späteren Backtermin.</p>' : '') +
-      '<div class="btns"><button class="btn main" data-tg="plan">' + ic('calendar') + 'In den Wochenplaner eintragen</button></div></div>' +
+      '<p class="sidenote">Gerechnet nach deinem Zeitplan für ' + esc(d.name) + ' – rund ' + nf(lead(d), 1) + ' Stunden vorher geht es los.</p>' +
+      (late ? '<p class="syncerr">' + ic('info') + 'Für diesen Termin hättest du schon anfangen müssen. Wähle einen späteren Backtermin.</p>' : '') +
+      '<div class="btns"><button class="btn main" data-tg="plan">' + ic('calendar') + 'In den Wochenplaner eintragen</button><button class="btn small" data-tg="editd">' + ic('edit') + 'Schritte ändern</button></div></div>' +
       '<ol class="ttl">' + list.map(s => '<li class="' + (s.at < now ? 'past' : s === next ? 'next' : '') + '"><span class="ttime"><b>' + WDS[s.at.getDay()] + ' ' + hm(s.at) + '</b><small>' + s.at.getDate() + '.' + (s.at.getMonth() + 1) + '.</small></span>' +
         '<span class="tdot"></span><span class="ttext"><b>' + esc(s.t) + (s === next ? ' <em>als Nächstes</em>' : '') + '</b><small>' + esc(s.d) + '</small></span></li>').join('') + '</ol></div>';
   }
 
-  /* ---------- Methoden ---------- */
-  function pageMethoden() {
-    const card = (cls, badge, title, what, effect, insight) => '<article class="lpanel tmeth ' + cls + '">' + (badge ? '<span class="tbadge">' + badge + '</span>' : '') + '<h3>' + title + '</h3>' +
-      '<div class="tp-box"><small>Was es ist</small><p>' + what + '</p></div><div class="tp-box"><small>Wirkung im Versuch</small><p>' + effect + '</p></div><div class="tp-box"><small>Erkenntnis</small><p>' + insight + '</p></div></article>';
-    return '<div class="tmeths">' +
-      card('fav', ic('star') + 'Dein Favorit', '100 % Biga', 'Fester Vorteig: das ganze Mehl mit 46 % Wasser und der Hefe nur grob zu Streuseln gemischt – nicht kneten. Reift kalt bei 3 °C.',
-        'Mehr Struktur, tieferes Gäraroma, stärkster Ofentrieb und sehr bekömmlich.', 'Bester Ablauf: Die Ballen werden am Vortag geformt, am Backtag holst du nur noch die Box aus dem Kühlschrank.') +
-      card('', '', 'Poolish', 'Flüssiger Vorteig 1:1 (Mehl und Wasser gleich viel, 100 % Hydratation) mit wenig Hefe, reift 12–24 Stunden.',
-        'Sehr dehnbar, knusprige Kruste, mild-süßliches Aroma.', 'Verworfen: Im Hauptteig muss noch viel frisches Mehl eingeknetet werden und der Teig ist weicher und klebriger.') +
-      card('', '', 'Autolyse', 'Mehl und Wasser ohne Hefe und Salz grob mischen und ruhen lassen – 30 Minuten bis mehrere Stunden.',
-        'Mehl nimmt das Wasser ganz auf, Gluten bildet sich ohne langes Kneten, der Teig reißt beim Ausziehen nicht.', 'Gute Basis für geschmeidigen Teig – fürs volle Aroma braucht es zusätzlich einen Vorteig.') +
-      '</div><div class="tmeths two">' +
-      '<article class="lpanel"><h3>' + ic('snow') + 'Lagern & Einfrieren</h3><ol class="fixlist">' +
-      '<li><span><b>Kühlschrankgare:</b> geschlossene Teigboxen statt Frischhaltefolie – die Ballen können sich flach und rund ausbreiten.</span></li>' +
-      '<li><span><b>Einfrieren:</b> geformte Ballen 15–20 Min. anspringen lassen, rundherum dünn mit Öl bestreichen.</span></li>' +
-      '<li><span>Locker, aber luftdicht in Folie wickeln und sofort einfrieren. Durch das Öl geht die Folie später rückstandslos ab.</span></li></ol></article>' +
-      '<article class="lpanel"><h3>' + ic('drop') + 'Gut zu wissen</h3><dl class="tgloss">' +
-      '<dt>Hydratation</dt><dd>Wasser im Verhältnis zum Mehl. 63 % = 630 g Wasser auf 1 kg Mehl.</dd>' +
-      '<dt>Kaltstarre</dt><dd>Bei 3 °C gehen die Ballen kaum auf – das Volumen kommt erst bei Raumtemperatur.</dd>' +
-      '<dt>Garprobe</dt><dd>Fingerdruck hinterlässt eine Delle, die langsam zurückfedert → startklar.</dd>' +
-      '<dt>Stretch & Fold</dt><dd>Teig dehnen und über sich falten – baut Spannung auf, ohne zu kneten.</dd></dl>' +
-      (getR('pizzasauce-roh') ? '<a class="term tlink" href="#/r/pizzasauce-roh">' + ic('book') + 'Rezept: Pizzasauce (roh) →</a>' : '') + '</article></div>';
+  /* ---------- Wissen ---------- */
+  function tabWissen(d) {
+    const k = d.know || [];
+    if (!k.length) return '<div class="empty">Noch kein Wissen zu ' + esc(d.name) + ' eingetragen.<div class="btns" style="justify-content:center;margin-top:14px"><button class="btn main" data-tg="editd">' + ic('edit') + 'Wissen hinzufügen</button></div></div>';
+    return '<div class="tknow">' + k.map((x, i) => '<article class="lpanel reveal in" style="--i:' + i + '"><small class="tp-l">' + esc(x.h) + '</small><p>' + esc(x.p) + '</p></article>').join('') + '</div>' +
+      '<div class="btns" style="margin-top:16px"><button class="btn small" data-tg="editd">' + ic('edit') + 'Wissen bearbeiten</button></div>';
+  }
+
+  /* ---------- Rezept ---------- */
+  function tabRezept(d) {
+    const rs = (d.recipes || []).map(getR).filter(Boolean);
+    const others = allRecipes().filter(r => !(d.recipes || []).includes(r.id)).sort((a, b) => a.title.localeCompare(b.title, 'de'));
+    let s = rs.length ? rs.map(r => '<article class="lpanel trecipe">' +
+      '<a class="trhead" href="#/r/' + encodeURIComponent(r.id) + '">' + (r.img ? '<span class="trimg"><img src="' + esc(r.img) + '" alt=""></span>' : '<span class="trimg emo" style="--c1:' + esc(r.c1) + ';--c2:' + esc(r.c2) + '">' + esc(r.emoji) + '</span>') +
+      '<span><small>' + esc(r.kind) + ' · ' + fmtTime(r.time) + ' · ' + r.serves + ' Port.</small><b>' + esc(r.title) + '</b></span></a>' +
+      '<div class="trings">' + r.groups.map(gr => '<div><h4>' + esc(gr.name) + '</h4><ul>' + gr.items.map(it => '<li>' + esc(ingLine(it)) + '</li>').join('') + '</ul></div>').join('') + '</div>' +
+      '<div class="btns"><a class="btn main small" href="#/r/' + encodeURIComponent(r.id) + '">' + ic('book') + 'Öffnen</a><a class="btn small" href="#/neu/' + encodeURIComponent(r.id) + '">' + ic('edit') + 'Bearbeiten</a>' +
+      '<a class="btn small" href="#/koch/' + encodeURIComponent(r.id) + '">' + ic('play') + 'Kochmodus</a><button class="btn small" data-tg="unlink" data-id="' + esc(r.id) + '">Verknüpfung lösen</button></div></article>').join('')
+      : '<div class="empty">Noch kein Rezept in diesem Ordner. Leg eins an – die Mengen aus dem Rechner werden gleich eingetragen.</div>';
+    s += '<div class="lpanel tlinkbox"><button class="btn main" data-tg="newrec">' + ic('plus') + 'Neues Rezept anlegen</button>' +
+      (others.length ? '<div class="tlinksel"><select id="tlinkr"><option value="">Vorhandenes Rezept verknüpfen …</option>' + others.map(r => '<option value="' + esc(r.id) + '">' + esc(r.title) + '</option>').join('') + '</select><button class="btn" data-tg="link">Verknüpfen</button></div>' : '') +
+      '<p class="sidenote">Rezepte bearbeitest du wie alle anderen über „Bearbeiten“ – sie stehen auch unter Rezepte.</p></div>';
+    return s;
   }
 
   /* ---------- Versuche ---------- */
@@ -138,25 +221,25 @@
     const c = [];
     if (n.method) c.push(esc(n.method));
     if (n.hyd) c.push(nf(n.hyd, 1) + ' % Hydr.');
-    if (n.ball) c.push(nf(n.ball) + ' g Ballen');
+    if (n.ball) c.push(nf(n.ball) + ' g');
     if (n.hours) c.push(nf(n.hours) + ' Std.');
     if (n.temp) c.push(nf(n.temp) + ' °C');
     if (n.flour) c.push(esc(n.flour));
     return c.length ? '<div class="tchips">' + c.map(x => '<span>' + x + '</span>').join('') + '</div>' : '';
   }
-  const ph = (id, cls) => '<span class="phslot ' + (cls || '') + '"><img data-photo="' + esc(id) + '" alt=""></span>';
-  function pageVersuche() {
-    const notes = teig().notes.slice().sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.created || 0) - (a.created || 0));
+  const ph = id => '<span class="phslot"><img data-photo="' + esc(id) + '" alt=""></span>';
+  function tabVersuche(d) {
+    const notes = notesOf(d.id).sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.created || 0) - (a.created || 0));
     const pend = window.CKPHOTO && window.CKSYNC && CKSYNC.configured() ? CKPHOTO.pending() : 0;
-    return '<div class="tvhead"><p class="seclead">Halte fest, was du ausprobiert hast – mit Werten, Bewertung und Fotos.</p><button class="btn main" data-tg="new">' + ic('plus') + 'Neuer Versuch</button></div>' +
+    return '<div class="tvhead"><p class="seclead">Halte fest, was du mit ' + esc(d.name) + ' ausprobiert hast – mit Werten, Bewertung und Fotos.</p><button class="btn main" data-tg="new">' + ic('plus') + 'Neuer Versuch</button></div>' +
       (pend ? '<p class="sidenote">' + ic('cloud') + ' ' + pend + (pend === 1 ? ' Foto wartet' : ' Fotos warten') + ' aufs Hochladen.</p>' : '') +
       (notes.length ? '<div class="tvgrid">' + notes.map(n => '<button class="tvcard" data-tg="open" data-id="' + esc(n.id) + '">' +
-        (n.photos && n.photos.length ? '<span class="tvph">' + ph(n.photos[0]) + (n.photos.length > 1 ? '<em>+' + (n.photos.length - 1) + '</em>' : '') + '</span>' : '<span class="tvph none">' + ic('pizza') + '</span>') +
+        (n.photos && n.photos.length ? '<span class="tvph">' + ph(n.photos[0]) + (n.photos.length > 1 ? '<em>+' + (n.photos.length - 1) + '</em>' : '') + '</span>' : '<span class="tvph none" style="--c1:' + esc(d.c1 || '#10b981') + ';--c2:' + esc(d.c2 || '#3b82f6') + '"><span>' + esc(d.emoji) + '</span></span>') +
         '<span class="tvbody"><small>' + fmtDate(n.date) + '</small><b>' + esc(n.title || 'Versuch') + '</b>' + stars(n.rating) + chips(n) + (n.text ? '<p>' + esc(n.text.slice(0, 140)) + (n.text.length > 140 ? ' …' : '') + '</p>' : '') + '</span></button>').join('') + '</div>'
         : '<div class="empty">Noch keine Versuche notiert. Leg los mit <b>Neuer Versuch</b> – oder im Rechner auf <b>Als Versuch notieren</b> tippen.</div>');
   }
   function openNote(id) {
-    const n = teig().notes.find(x => x.id === id); if (!n) return;
+    const n = data().notes.find(x => x.id === id); if (!n) return;
     openOverlay('<div class="modal tmodal"><div class="mhead"><div><span class="eyebrow">' + fmtDate(n.date) + '</span><h2>' + esc(n.title || 'Versuch') + '</h2></div><button class="iconbtn flat" data-act="close" aria-label="Schließen">' + ic('x') + '</button></div>' +
       '<div class="tmscroll">' + stars(n.rating) + chips(n) +
       (n.photos && n.photos.length ? '<div class="tphotos">' + n.photos.map(p => '<button class="tpbtn" data-tg="zoom" data-id="' + esc(p) + '">' + ph(p) + '</button>').join('') + '</div>' : '') +
@@ -165,21 +248,24 @@
     CKPHOTO.hydrate($('#overlay'));
   }
 
-  // Formular: neue Fotos erst beim Speichern hochladen, bei Abbruch wieder wegwerfen
-  let form = null; // { id, photos: [], added: [], removed: [] }
+  // Formular für Versuche: neue Fotos erst beim Speichern hochladen, bei Abbruch wieder wegwerfen
+  let form = null;
   function openForm(id, preset) {
-    const old = id ? teig().notes.find(x => x.id === id) : null;
-    const n = Object.assign({ date: iso(new Date()), title: '', method: 'Biga', flour: 'Caputo Cuoco', hyd: 63, ball: 270, hours: 68, temp: '', rating: 0, text: '', photos: [] }, old || {}, preset || {});
-    form = { id: old ? old.id : null, photos: (n.photos || []).slice(), added: [], removed: [], rating: n.rating || 0 };
+    const old = id ? data().notes.find(x => x.id === id) : null;
+    const d = dough((old && old.dough) || cur) || dough('biga');
+    const c = calcCfg(d);
+    const n = Object.assign({ date: iso(new Date()), title: '', method: METHODS[c.method].name, flour: d.id === 'banhmi' ? '' : 'Caputo Cuoco', hyd: c.hyd, ball: c.w, hours: lead(d) || '', temp: '', rating: 0, text: '', photos: [] }, old || {}, preset || {});
+    form = { id: old ? old.id : null, dough: (old && old.dough) || d.id, photos: (n.photos || []).slice(), added: [], removed: [], rating: n.rating || 0 };
     const sel = ['Biga', 'Poolish', 'Direkt', 'Autolyse', 'Sonstiges'];
-    openOverlay('<div class="modal tmodal"><div class="mhead"><div><span class="eyebrow">Teig-Versuch</span><h2>' + (old ? 'Versuch bearbeiten' : 'Neuer Versuch') + '</h2></div><button class="iconbtn flat" data-tg="cancel" aria-label="Schließen">' + ic('x') + '</button></div>' +
+    if (n.method && !sel.includes(n.method)) sel.push(n.method);
+    openOverlay('<div class="modal tmodal"><div class="mhead"><div><span class="eyebrow">' + esc(d.emoji + ' ' + d.name) + ' · Versuch</span><h2>' + (old ? 'Versuch bearbeiten' : 'Neuer Versuch') + '</h2></div><button class="iconbtn flat" data-tg="cancel" aria-label="Schließen">' + ic('x') + '</button></div>' +
       '<form id="teigform" class="tmscroll"><div class="fgrid">' +
-      '<label class="f wide2">Titel<input name="title" value="' + esc(n.title) + '" placeholder="z. B. Biga mit 65 %" autocomplete="off"></label>' +
+      '<label class="f wide2">Titel<input name="title" value="' + esc(n.title) + '" placeholder="z. B. 65 % Hydratation" autocomplete="off"></label>' +
       '<label class="f">Datum<input type="date" name="date" value="' + esc(n.date) + '"></label>' +
       '<label class="f">Methode<select name="method">' + sel.map(m => '<option' + (m === n.method ? ' selected' : '') + '>' + m + '</option>').join('') + '</select></label>' +
       '<label class="f wide2">Mehl<input name="flour" value="' + esc(n.flour) + '" autocomplete="off"></label>' +
       '<label class="f">Hydratation %<input type="number" inputmode="decimal" step="0.5" name="hyd" value="' + esc(n.hyd) + '"></label>' +
-      '<label class="f">Ballen g<input type="number" inputmode="numeric" step="5" name="ball" value="' + esc(n.ball) + '"></label>' +
+      '<label class="f">Gewicht g<input type="number" inputmode="numeric" step="5" name="ball" value="' + esc(n.ball) + '"></label>' +
       '<label class="f">Gehzeit Std.<input type="number" inputmode="decimal" step="1" name="hours" value="' + esc(n.hours) + '"></label>' +
       '<label class="f">Ofen °C<input type="number" inputmode="numeric" step="5" name="temp" value="' + esc(n.temp) + '"></label>' +
       '<div class="f wide2">Bewertung<div class="tstars pick" id="trate">' + [1, 2, 3, 4, 5].map(i => '<button type="button" data-tg="rate" data-v="' + i + '" class="' + (i <= form.rating ? 'on' : '') + '" aria-label="' + i + ' Sterne">' + ic('star') + '</button>').join('') + '</div></div>' +
@@ -194,14 +280,14 @@
       '<label class="tpadd">' + ic('camera') + '<span>Foto hinzufügen</span><input type="file" accept="image/*" multiple id="tfile" hidden></label>';
     CKPHOTO.hydrate(box);
   }
-  function closeForm(saved) {
-    if (form && !saved && form.added.length) CKPHOTO.remove(form.added, { localOnly: true });
-    form = null; closeOverlay();
+  function closeForm() {
+    if (form && form.added && form.added.length) CKPHOTO.remove(form.added, { localOnly: true });
+    form = null; dform = null; closeOverlay();
   }
-  function saveForm(el) {
-    const f = new FormData(el), t = teig(), now = Date.now();
+  function saveNote(el) {
+    const f = new FormData(el), t = data(), now = Date.now();
     const n = {
-      id: form.id || 'v' + now.toString(36) + Math.random().toString(36).slice(2, 5),
+      id: form.id || 'v' + now.toString(36) + Math.random().toString(36).slice(2, 5), dough: form.dough,
       title: String(f.get('title') || '').trim().slice(0, 80), date: String(f.get('date') || iso(new Date())),
       method: String(f.get('method') || ''), flour: String(f.get('flour') || '').trim().slice(0, 60),
       hyd: num(f.get('hyd'), ''), ball: num(f.get('ball'), ''), hours: num(f.get('hours'), ''), temp: num(f.get('temp'), ''),
@@ -209,64 +295,168 @@
     };
     const i = t.notes.findIndex(x => x.id === n.id);
     if (i >= 0) { n.created = t.notes[i].created; t.notes[i] = n; } else { n.created = now; t.notes.push(n); }
-    store.set('teig', t);
+    save(t);
     CKPHOTO.commit(form.added.filter(p => form.photos.includes(p)));
     const drop = form.added.filter(p => !form.photos.includes(p));
     if (drop.length) CKPHOTO.remove(drop, { localOnly: true });
     if (form.removed.length) CKPHOTO.remove(form.removed);
-    form = null; closeOverlay(); tab = 'versuche'; store.set('teigtab', tab); CK.refresh(); toast('Versuch gespeichert');
+    form = null; closeOverlay(); setTab('versuche'); CK.refresh(); toast('Versuch gespeichert');
   }
 
-  /* ---------- Seite ---------- */
+  /* ---------- Ordner bearbeiten / anlegen ---------- */
+  let dform = null; // { id }
+  const prow = s => '<div class="erow2 prow"><label class="f">Std. vorher<input type="number" step="0.5" min="0" data-p="h" value="' + esc(s.h) + '"></label><label class="f">Schritt<input data-p="t" value="' + esc(s.t) + '" placeholder="z. B. Vorteig ansetzen"></label><label class="f fw">Beschreibung<input data-p="d" value="' + esc(s.d) + '"></label><button type="button" class="x" data-tg="rmrow" aria-label="Entfernen">×</button></div>';
+  const krow = k => '<div class="erow2 krow"><label class="f">Überschrift<input data-k="h" value="' + esc(k.h) + '" placeholder="z. B. Erkenntnis"></label><label class="f fw">Text<textarea data-k="p" rows="2">' + esc(k.p) + '</textarea></label><button type="button" class="x" data-tg="rmrow" aria-label="Entfernen">×</button></div>';
+  function openDoughForm(id) {
+    const old = id ? dough(id) : null;
+    const d = old || { name: '', emoji: '🥣', unit: 'Stück', desc: '', calc: Object.assign({}, CALC0, { method: 'direkt', pf: 0, ph: 0 }), plan: [], know: [], recipes: [] };
+    const c = Object.assign({}, CALC0, d.calc || {});
+    dform = { id: old ? old.id : null };
+    const nfield = (k, l, v, step) => '<label class="f">' + l + '<input type="number" inputmode="decimal" step="' + step + '" name="c_' + k + '" value="' + esc(v) + '"></label>';
+    openOverlay('<div class="modal tmodal"><div class="mhead"><div><span class="eyebrow">Teig-Ordner</span><h2>' + (old ? esc(d.name) + ' bearbeiten' : 'Neuer Teig') + '</h2></div><button class="iconbtn flat" data-tg="cancel" aria-label="Schließen">' + ic('x') + '</button></div>' +
+      '<form id="doughform" class="tmscroll"><div class="fgrid">' +
+      '<label class="f wide2">Name<input name="name" required maxlength="40" value="' + esc(d.name) + '" placeholder="z. B. Sauerteig"></label>' +
+      '<label class="f">Symbol (Emoji)<input name="emoji" maxlength="4" value="' + esc(d.emoji) + '"></label>' +
+      '<label class="f">Einheit<input name="unit" maxlength="16" value="' + esc(d.unit || '') + '" placeholder="Ballen, Brote …"></label>' +
+      '<label class="f wide4">Kurzbeschreibung<textarea name="desc" rows="2" maxlength="300">' + esc(d.desc) + '</textarea></label></div>' +
+      '<span class="tp-l">Rechner – Standardwerte</span><div class="fgrid">' +
+      '<label class="f">Methode<select name="c_method">' + Object.entries(METHODS).map(([k, m]) => '<option value="' + k + '"' + (k === c.method ? ' selected' : '') + '>' + m.name + '</option>').join('') + '</select></label>' +
+      nfield('flour', 'Mehl g', c.flour, 50) + nfield('w', 'Gewicht/Stück g', c.w, 5) + nfield('hyd', 'Hydratation %', c.hyd, 0.5) +
+      nfield('salt', 'Salz %', c.salt, 0.1) + nfield('yeast', 'Hefe %', c.yeast, 0.01) +
+      '<label class="f">Hefeart<select name="c_ytype"><option value="trocken"' + (c.ytype === 'trocken' ? ' selected' : '') + '>Trockenhefe</option><option value="frisch"' + (c.ytype === 'frisch' ? ' selected' : '') + '>Frischhefe</option></select></label>' +
+      nfield('pf', 'Vorteig-Mehl %', c.pf, 5) + nfield('ph', 'Vorteig-Hydr. %', c.ph, 1) + '</div>' +
+      '<span class="tp-l">Zeitplan – Schritte (Stunden vor dem Backen)</span><div id="prows">' + (d.plan || []).slice().sort((a, b) => b.h - a.h).map(prow).join('') + '</div>' +
+      '<button type="button" class="btn small" data-tg="addp">' + ic('plus') + 'Schritt</button>' +
+      '<span class="tp-l">Wissen</span><div id="krows">' + (d.know || []).map(krow).join('') + '</div>' +
+      '<button type="button" class="btn small" data-tg="addk">' + ic('plus') + 'Eintrag</button>' +
+      '<div class="btns"><button class="btn main" type="submit">' + ic('check') + 'Speichern</button><button class="btn" type="button" data-tg="cancel">Abbrechen</button>' +
+      (old ? '<button class="btn danger" type="button" data-tg="deld">' + ic('trash') + 'Ordner löschen</button>' : '') + '</div></form></div>');
+  }
+  function saveDoughForm(el) {
+    const f = new FormData(el);
+    const old = dform.id ? dough(dform.id) : null;
+    const name = String(f.get('name') || '').trim().slice(0, 40); if (!name) return toast('Bitte einen Namen eingeben', 'info');
+    const c = {};
+    KEYS.forEach(k => { if (f.has('c_' + k)) c[k] = ['method', 'ytype'].includes(k) ? String(f.get('c_' + k)) : num(f.get('c_' + k), CALC0[k]); });
+    if (c.method !== 'direkt' && !(c.pf > 0)) { c.pf = METHODS[c.method].pf; c.ph = METHODS[c.method].ph; }
+    c.mode = (old && old.calc && old.calc.mode) || 'mehl'; c.n = (old && old.calc && old.calc.n) || CALC0.n;
+    const plan = $$('#prows .prow').map(r => ({ h: num($('[data-p="h"]', r).value, 0), t: $('[data-p="t"]', r).value.trim(), d: $('[data-p="d"]', r).value.trim() })).filter(s => s.t);
+    const know = $$('#krows .krow').map(r => ({ h: $('[data-k="h"]', r).value.trim() || 'Notiz', p: $('[data-k="p"]', r).value.trim() })).filter(k => k.p);
+    const pal = [['#22c55e', '#0ea5e9'], ['#2dd4bf', '#3b82f6'], ['#06b6d4', '#6366f1'], ['#f59e0b', '#ef4444'], ['#10b981', '#1d4ed8']][Math.floor(Math.random() * 5)];
+    const d = Object.assign({}, old || { id: slugId(name), recipes: [], c1: pal[0], c2: pal[1] }, {
+      name, emoji: String(f.get('emoji') || '🥣').trim().slice(0, 4) || '🥣', unit: String(f.get('unit') || '').trim().slice(0, 16) || 'Stück',
+      desc: String(f.get('desc') || '').trim().slice(0, 300), calc: c, plan, know
+    });
+    saveDough(d);
+    if (old) store.set('teigcalc_' + d.id, null); // neue Standardwerte gelten sofort
+    dform = null; closeOverlay();
+    if (old) { CK.refresh(); toast('Ordner gespeichert'); } else { location.hash = '#/teig/' + encodeURIComponent(d.id); toast('Teig-Ordner angelegt'); }
+  }
+  function slugId(s) {
+    return (String(s).toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').normalize('NFD').replace(/[̀-ͯ]/g, '')
+      .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'teig') + '-' + Math.random().toString(36).slice(2, 5);
+  }
+
+  /* ---------- Seiten ---------- */
+  let appEl = null, cur = null;
+  const tabKey = () => 'teigtab_' + cur;
+  function getTab() { const t = store.get(tabKey(), 'rechner'); return TABS.some(x => x[0] === t) ? t : 'rechner'; }
+  function setTab(t) { store.set(tabKey(), t); }
+  function overview() {
+    const ds = doughs();
+    return '<span class="eyebrow">Pizza, Brot & Co.</span><h1>Teig</h1><p class="lead">Jeder Teig hat seinen eigenen Ordner – mit Rechner, Zeitplan, Wissen, Rezept und deinen Versuchen.</p>' +
+      '<div class="tdgrid">' + ds.map((d, i) => {
+        const nn = notesOf(d.id).length, rr = (d.recipes || []).filter(id => getR(id)).length;
+        return '<a class="tdcard reveal" style="--i:' + i + '" href="#/teig/' + encodeURIComponent(d.id) + '"><span class="tdemo" style="--c1:' + esc(d.c1 || '#10b981') + ';--c2:' + esc(d.c2 || '#3b82f6') + '">' + esc(d.emoji) + '</span>' +
+          '<span class="tdbody"><b>' + esc(d.name) + '</b><small>' + esc(d.desc || '') + '</small><span class="tchips"><span>' + METHODS[(d.calc || {}).method || 'biga'].name + '</span><span>' + nn + (nn === 1 ? ' Versuch' : ' Versuche') + '</span><span>' + (rr ? rr + (rr === 1 ? ' Rezept' : ' Rezepte') : 'kein Rezept') + '</span></span></span></a>';
+      }).join('') + '<button class="tdcard tdnew reveal" style="--i:' + ds.length + '" data-tg="newd"><span class="tdemo plus">' + ic('plus') + '</span><span class="tdbody"><b>Neuer Teig</b><small>Eigenen Ordner anlegen, z. B. Sauerteig oder Focaccia.</small></span></button></div>';
+  }
+  function folder(d) {
+    const tab = getTab();
+    const body = { rechner: tabRechner, zeitplan: tabZeitplan, wissen: tabWissen, rezept: tabRezept, versuche: tabVersuche }[tab];
+    return '<a class="back tback" href="#/teig">' + ic('left') + 'Alle Teige</a>' +
+      '<div class="tdhead"><span class="tdemo big" style="--c1:' + esc(d.c1 || '#10b981') + ';--c2:' + esc(d.c2 || '#3b82f6') + '">' + esc(d.emoji) + '</span><div><span class="eyebrow">Teig-Ordner</span><h1>' + esc(d.name) + '</h1>' + (d.desc ? '<p class="lead">' + esc(d.desc) + '</p>' : '') + '</div>' +
+      '<button class="btn small" data-tg="editd">' + ic('edit') + 'Ordner bearbeiten</button></div>' +
+      '<div class="ttabs" role="tablist">' + TABS.map(([k, i, l]) => '<button role="tab" data-tg="tab" data-v="' + k + '" class="' + (tab === k ? 'on' : '') + '">' + ic(i) + '<span>' + l + '</span></button>').join('') + '</div>' +
+      '<div class="tbody">' + body(d) + '</div>';
+  }
   function render() {
     if (!appEl) return;
-    const body = { rechner: pageRechner, zeitplan: pageZeitplan, methoden: pageMethoden, versuche: pageVersuche }[tab] || pageRechner;
-    appEl.innerHTML = '<span class="eyebrow">Pizza & Teig</span><h1>Teig</h1><p class="lead">Dein neapolitanischer Pizzateig: Mengen rechnen, Zeitplan für den Backtag, deine Methoden und alle Versuche mit Fotos.</p>' +
-      '<div class="ttabs" role="tablist">' + TABS.map(([k, i, l]) => '<button role="tab" data-tg="tab" data-v="' + k + '" class="' + (tab === k ? 'on' : '') + '">' + ic(i) + '<span>' + l + '</span></button>').join('') + '</div>' +
-      '<div class="tbody">' + body() + '</div>';
+    const d = cur ? dough(cur) : null;
+    if (cur && !d) { appEl.innerHTML = '<span class="eyebrow">Teig</span><h1>Ordner nicht gefunden</h1><p class="lead">Diesen Teig-Ordner gibt es nicht (mehr).</p><div class="btns" style="margin-top:18px"><a class="btn main" href="#/teig">Alle Teige</a></div>'; return; }
+    appEl.innerHTML = d ? folder(d) : overview();
     if (window.CKPHOTO) CKPHOTO.hydrate(appEl);
   }
-  window.pageTeig = function (app, q) {
-    appEl = app;
-    if (q && q.t && TABS.some(t => t[0] === q.t)) tab = q.t;
+  window.pageTeig = function (app, q, id) {
+    appEl = app; cur = id || null;
+    if (cur && q && q.t && TABS.some(t => t[0] === q.t)) setTab(q.t);
     render();
   };
   const onTeig = () => /^#\/teig/.test(location.hash);
 
+  /* ---------- Ereignisse ---------- */
   document.addEventListener('click', e => {
     const el = e.target.closest('[data-tg]'); if (!el) return;
-    const a = el.dataset.tg, id = el.dataset.id;
-    if (a === 'tab') { tab = el.dataset.v; store.set('teigtab', tab); render(); }
-    else if (a === 'set') {
-      const c = calcCfg(), k = el.dataset.k, v = el.dataset.v;
+    const a = el.dataset.tg, id = el.dataset.id, d = cur ? dough(cur) : null;
+    if (a === 'tab') { setTab(el.dataset.v); render(); }
+    else if (a === 'set' && d) {
+      const c = calcCfg(d), k = el.dataset.k, v = el.dataset.v;
       if (k === 'ytype' && c.ytype !== v) c.yeast = Math.round((v === 'frisch' ? c.yeast * 3 : c.yeast / 3) * 1000) / 1000;
       if (k === 'method' && c.method !== v) { c.pf = METHODS[v].pf; c.ph = METHODS[v].ph; }
       if (k === 'mode' && c.mode !== v) { const r = calc(c); if (v === 'ballen') c.n = Math.max(1, r.balls); else c.flour = Math.round(r.flour / 10) * 10; }
-      c[k] = v; store.set('teigcalc', c); render();
+      c[k] = v; store.set('teigcalc_' + d.id, c); render();
     }
-    else if (a === 'reset') { store.set('teigcalc', {}); render(); toast('Zurückgesetzt'); }
-    else if (a === 'shop') {
-      const c = calcCfg(), r = calc(c);
-      addToShop([{ n: 'Caputo Cuoco Mehl', q: Math.round(r.flour), u: 'g', cat: 'brot' }, { n: yName(c), q: Math.round(r.yeast * 10) / 10, u: 'g', cat: 'brot' }, { n: 'Semola (Hartweizengrieß)', q: null, u: '', cat: 'brot' }], 'Pizzateig');
-      toast('Mehl, Hefe & Semola auf der Einkaufsliste', 'cart');
+    else if (a === 'reset' && d) { store.set('teigcalc_' + d.id, null); if (d.id === 'biga') store.set('teigcalc', null); render(); toast('Zurückgesetzt'); }
+    else if (a === 'setstd' && d) { const c = calcCfg(d); d.calc = Object.assign({}, c); saveDough(d); store.set('teigcalc_' + d.id, null); render(); toast('Als Standard gespeichert'); }
+    else if (a === 'shop' && d) {
+      const c = calcCfg(d), r = calc(c);
+      addToShop([{ n: 'Mehl', q: Math.round(r.flour), u: 'g', cat: 'brot' }, { n: yName(c), q: Math.round(r.yeast * 10) / 10, u: 'g', cat: 'brot' }], d.name);
+      toast('Mehl & Hefe auf der Einkaufsliste', 'cart');
     }
-    else if (a === 'save-calc') {
-      const c = calcCfg();
-      openForm(null, { method: METHODS[c.method].name, hyd: c.hyd, ball: c.w, hours: c.method === 'biga' ? 68 : '', text: 'Rechner: ' + Math.round(calc(c).flour) + ' g Mehl, ' + nf(c.salt, 1) + ' % Salz, ' + nf(c.yeast, 2) + ' % ' + yName(c) + (c.method !== 'direkt' ? ', ' + nf(c.pf) + ' % Mehl im Vorteig mit ' + nf(c.ph) + ' % Wasser' : '') + '.\n' });
+    else if (a === 'save-calc' && d) {
+      const c = calcCfg(d);
+      openForm(null, { method: METHODS[c.method].name, hyd: c.hyd, ball: c.w, text: 'Rechner: ' + Math.round(calc(c).flour) + ' g Mehl, ' + nf(c.salt, 1) + ' % Salz, ' + nf(c.yeast, 2) + ' % ' + yName(c) + (c.method !== 'direkt' ? ', ' + nf(c.pf) + ' % Mehl im Vorteig mit ' + nf(c.ph) + ' % Wasser' : '') + '.\n' });
     }
-    else if (a === 'plan') {
-      const list = schedule().filter(s => s.at > Date.now());
+    else if (a === 'plan' && d) {
+      const list = schedule(d).filter(s => s.at > Date.now());
       if (!list.length) return toast('Der Termin liegt in der Vergangenheit', 'info');
-      list.forEach(s => planAdd(iso(s.at), { k: 'n', t: '🍕 ' + hm(s.at) + ' ' + s.t, done: false }));
+      list.forEach(s => planAdd(iso(s.at), { k: 'n', t: d.emoji + ' ' + hm(s.at) + ' ' + s.t, done: false }));
       toast(list.length + ' Schritte im Wochenplaner', 'calendar');
     }
+    else if (a === 'unlink' && d) { d.recipes = (d.recipes || []).filter(x => x !== id); saveDough(d); render(); toast('Verknüpfung gelöst – das Rezept bleibt unter Rezepte'); }
+    else if (a === 'link' && d) { const v = $('#tlinkr') && $('#tlinkr').value; if (!v) return toast('Bitte ein Rezept auswählen', 'info'); d.recipes = (d.recipes || []).concat(v); saveDough(d); render(); toast('Rezept verknüpft'); }
+    else if (a === 'newrec' && d) {
+      const c = calcCfg(d), r = calc(c), it = (q, u, n, note, cat) => ({ q: Math.round(q * 10) / 10, u, n, note, cat });
+      const groups = c.method !== 'direkt'
+        ? [{ name: r.m.pre, items: [it(r.preFlour, 'g', 'Mehl', '', 'brot'), it(r.preWater, 'g', 'Wasser', '', 'vorrat'), it(r.yeast, 'g', yName(c), '', 'brot')] },
+          { name: r.m.main, items: (r.mainFlour >= 0.5 ? [it(r.mainFlour, 'g', 'Mehl', '', 'brot')] : []).concat([it(r.mainWater, 'g', 'Wasser', '', 'vorrat'), it(r.salt, 'g', 'Salz', '', 'gewuerz')]) }]
+        : [{ name: 'Teig', items: [it(r.flour, 'g', 'Mehl', '', 'brot'), it(r.water, 'g', 'Wasser', '', 'vorrat'), it(r.yeast, 'g', yName(c), '', 'brot'), it(r.salt, 'g', 'Salz', '', 'gewuerz')] }];
+      groups.forEach(gr => { gr.items = gr.items.filter(x => x.q > 0); });
+      const rec = normalizeRecipe({ title: d.name + ' – Rezept', emoji: d.emoji, kind: 'Hauptgericht', desc: d.desc, serves: Math.max(1, r.balls), time: Math.round(lead(d) * 60) || 60, tags: ['Teig'], groups, steps: (d.plan || []).slice().sort((x, y) => y.h - x.h).map(s => ({ t: s.t, d: s.d || s.t })) });
+      saveUserRecipe(rec); d.recipes = (d.recipes || []).concat(rec.id); saveDough(d);
+      toast('Rezept angelegt – jetzt ergänzen'); location.hash = '#/neu/' + encodeURIComponent(rec.id);
+    }
+    else if (a === 'newd') openDoughForm(null);
+    else if (a === 'editd' && d) openDoughForm(d.id);
+    else if (a === 'deld' && dform && dform.id) {
+      const dd = dough(dform.id), ns = notesOf(dform.id);
+      if (!confirm('Ordner „' + dd.name + '“ löschen?' + (ns.length ? ' Auch ' + ns.length + (ns.length === 1 ? ' Versuch' : ' Versuche') + ' mit Fotos werden gelöscht.' : '') + ' Verknüpfte Rezepte bleiben unter Rezepte erhalten.')) return;
+      const t = data(), now = Date.now();
+      t.doughs = t.doughs.filter(x => x.id !== dd.id); t.ddel[dd.id] = now;
+      ns.forEach(n => { t.del[n.id] = now; if (n.photos && n.photos.length) CKPHOTO.remove(n.photos); });
+      t.notes = t.notes.filter(n => !ns.includes(n) && !ns.some(x => x.id === n.id));
+      save(t); dform = null; closeOverlay(); location.hash = '#/teig'; toast('Ordner gelöscht');
+    }
+    else if (a === 'addp') { $('#prows').insertAdjacentHTML('beforeend', prow({ h: '', t: '', d: '' })); $('#prows .prow:last-child [data-p="h"]').focus(); }
+    else if (a === 'addk') { $('#krows').insertAdjacentHTML('beforeend', krow({ h: '', p: '' })); $('#krows .krow:last-child [data-k="h"]').focus(); }
+    else if (a === 'rmrow') el.closest('.erow2').remove();
     else if (a === 'new') openForm(null);
     else if (a === 'open') openNote(id);
     else if (a === 'edit') openForm(id);
     else if (a === 'del') {
       if (!confirm('Diesen Versuch mit allen Fotos löschen?')) return;
-      const t = teig(), n = t.notes.find(x => x.id === id);
-      t.notes = t.notes.filter(x => x.id !== id); t.del[id] = Date.now(); store.set('teig', t);
+      const t = data(), n = t.notes.find(x => x.id === id);
+      t.notes = t.notes.filter(x => x.id !== id); t.del[id] = Date.now(); save(t);
       if (n && n.photos && n.photos.length) CKPHOTO.remove(n.photos);
       closeOverlay(); CK.refresh(); toast('Gelöscht');
     }
@@ -274,7 +464,7 @@
       e.preventDefault();
       CKPHOTO.url(id).then(u => { if (!u) return; const o = document.createElement('div'); o.className = 'tzoom'; o.innerHTML = '<img src="' + u + '" alt="">'; o.addEventListener('click', () => o.remove()); document.body.appendChild(o); });
     }
-    else if (a === 'cancel') { e.preventDefault(); closeForm(false); }
+    else if (a === 'cancel') { e.preventDefault(); closeForm(); }
     else if (a === 'rate' && form) { form.rating = form.rating === +el.dataset.v ? 0 : +el.dataset.v; $$('#trate button').forEach((b, i) => b.classList.toggle('on', i < form.rating)); }
     else if (a === 'rmphoto' && form) {
       form.photos = form.photos.filter(p => p !== id);
@@ -282,26 +472,34 @@
       paintFormPhotos();
     }
   });
-  // Klick auf den Hintergrund schließt das Formular sauber (ohne verwaiste Fotos)
-  document.addEventListener('click', e => { if (form && e.target.classList && e.target.classList.contains('backdrop')) { e.stopPropagation(); closeForm(false); } }, true);
+  // Klick auf den Hintergrund schließt Formulare sauber (ohne verwaiste Fotos)
+  document.addEventListener('click', e => { if ((form || dform) && e.target.classList && e.target.classList.contains('backdrop')) { e.stopPropagation(); closeForm(); } }, true);
   document.addEventListener('input', e => {
-    const k = e.target.dataset && e.target.dataset.tc; if (!k || !onTeig()) return;
-    const c = calcCfg(), v = num(e.target.value, null); if (v == null || v < 0) return;
-    c[k] = v; store.set('teigcalc', c);
-    const box = $('#tresult'); if (box) box.innerHTML = resultHtml(c);
+    const k = e.target.dataset && e.target.dataset.tc; if (!k || !onTeig() || !cur) return;
+    const d = dough(cur); if (!d) return;
+    const c = calcCfg(d), v = num(e.target.value, null); if (v == null || v < 0) return;
+    c[k] = v; store.set('teigcalc_' + d.id, c);
+    const box = $('#tresult'); if (box) box.innerHTML = resultHtml(d, c);
+    const sb = $('#tstd'); if (sb) sb.innerHTML = stdButtons(c, Object.assign({}, CALC0, d.calc || {}));
   });
   document.addEventListener('change', async e => {
-    if (e.target.id === 'tbake') { store.set('teigbake', e.target.value); render(); return; }
+    if (e.target.name === 'c_method' && e.target.form && e.target.form.id === 'doughform') {
+      const m = METHODS[e.target.value], f = e.target.form; if (m) { f.c_pf.value = m.pf; f.c_ph.value = m.ph; } return;
+    }
+    if (e.target.id === 'tbake' && cur) { store.set('teigbake_' + cur, e.target.value); render(); return; }
     if (e.target.id !== 'tfile' || !form) return;
     const files = Array.from(e.target.files || []).slice(0, 12);
     if (!files.length) return;
     toast(files.length === 1 ? 'Foto wird verkleinert …' : files.length + ' Fotos werden verkleinert …', 'camera');
     for (const file of files) {
-      try { const id = await CKPHOTO.add(file); if (!form) { CKPHOTO.remove(id, { localOnly: true }); return; } form.added.push(id); form.photos.push(id); }
+      try { const pid = await CKPHOTO.add(file); if (!form) { CKPHOTO.remove(pid, { localOnly: true }); return; } form.added.push(pid); form.photos.push(pid); }
       catch (err) { toast(err.message || 'Foto konnte nicht gelesen werden', 'info'); }
     }
     paintFormPhotos();
   });
-  document.addEventListener('submit', e => { if (e.target.id !== 'teigform') return; e.preventDefault(); e.stopImmediatePropagation(); saveForm(e.target); }, true);
+  document.addEventListener('submit', e => {
+    if (e.target.id === 'teigform') { e.preventDefault(); e.stopImmediatePropagation(); saveNote(e.target); }
+    else if (e.target.id === 'doughform') { e.preventDefault(); e.stopImmediatePropagation(); saveDoughForm(e.target); }
+  }, true);
   document.addEventListener('keydown', e => { if (e.key === 'Escape') { const z = $('.tzoom'); if (z) z.remove(); } });
 })();
