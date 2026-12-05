@@ -499,3 +499,78 @@
 .spmodal .mhead { border-bottom: 3px solid var(--sc); padding-bottom: 10px; }
 .spmodal .zbody { overflow-y: auto; }
 .spmodal .tp-box { margin-top: 10px; }
+
+/* ---------- Kochmodus 2 ---------- */
+.cookcols { grid-template-columns: minmax(0, 1fr) 340px; }
+.wakeind { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--muted); opacity: 0; transition: opacity .3s; }
+.wakeind.on { opacity: 1; }
+.wakeind svg { width: 16px; height: 16px; color: var(--a1); }
+.cookdots { display: flex; flex-wrap: wrap; gap: 6px; margin: -14px 0 26px; }
+.cookdots button { width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel); font-size: 13px; font-weight: 700; color: var(--muted); transition: .2s; }
+.cookdots button.past { background: var(--panel2); color: var(--ink); }
+.cookdots button.on { background: var(--grad); color: #fff; border-color: transparent; transform: scale(1.1); }
+.cooknow { margin-top: 22px; background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--a1); border-radius: 16px; padding: 12px 16px; max-width: 520px; }
+.cooknow small, .cooknext small { display: block; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin-bottom: 4px; }
+.cooknow div { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; font-size: 17px; }
+.cooknow div + div { border-top: 1px solid var(--line); }
+.cooknow b { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cooknext { margin-top: 26px; color: var(--muted); font-size: 16px; }
+.cookings summary { list-style: none; cursor: pointer; }
+.cookings summary::-webkit-details-marker { display: none; }
+.cookings summary h3 { display: flex; align-items: center; gap: 8px; }
+.cookings summary h3::after { content: '▾'; margin-left: auto; transition: transform .2s; color: var(--muted); }
+.cookings:not([open]) summary h3::after { transform: rotate(-90deg); }
+.cookings .ing.now { background: color-mix(in srgb, var(--a1) 14%, transparent); font-weight: 700; }
+.cookbar span small { display: block; font-size: 11px; font-weight: 500; opacity: .75; }
+@media (min-width: 901px) { .cookbar span small { display: none; } }
+@media (max-width: 900px) {
+  .cookcols { grid-template-columns: 1fr; }
+  .cookings { border: 1px solid var(--line); border-radius: 16px; padding: 4px 4px 0; }
+  .cookings summary h3 { padding: 10px 14px; margin: 0; }
+  .cookhead b { display: none; }
+  .wakeind span { display: none; }
+  .cookbar .btn { min-width: 0; flex: 1; }
+}
+
+/* ---------- Was koche ich? ---------- */
+.vwrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: clamp(20px, 3vw, 40px); align-items: start; margin-top: 26px; }
+.vpick { position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 22px; padding: 0 18px 18px; }
+.vpickhead { position: sticky; top: 0; background: var(--panel); padding: 18px 0 12px; z-index: 1; border-bottom: 1px solid var(--line); margin-bottom: 6px; }
+.vpickhead h2 { font-size: 20px; margin: 0 0 10px; display: flex; align-items: baseline; gap: 10px; }
+.vpickhead h2 small { font-size: 13px; color: var(--muted); font-weight: 600; }
+.vpickhead input[type=search] { width: 100%; padding: 10px 16px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg); }
+.vpickhead input[type=search]:focus { outline: 0; border-color: var(--accent); }
+.vbasic input { width: 20px !important; height: 20px !important; }
+.vpickhead .btns { margin-top: 10px; gap: 8px; }
+.vbasic { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 14px; cursor: pointer; }
+.vbasic input { width: 18px; height: 18px; accent-color: var(--a1); }
+.vcat h4 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 16px 0 8px; }
+.vcat h4 em { font-style: normal; font-weight: 600; opacity: .7; margin-left: 4px; }
+.vchips { display: flex; flex-wrap: wrap; gap: 6px; }
+.vchip { padding: 6px 12px; border-radius: 99px; border: 1px solid var(--line); background: var(--bg); font-size: 14px; font-weight: 600; transition: background .15s, color .15s, transform .15s; }
+.vchip:hover { transform: translateY(-1px); }
+.vchip.on { background: var(--grad); color: #fff; border-color: transparent; }
+.vchip.miss { background: transparent; border-style: dashed; font-size: 13px; padding: 4px 10px; }
+.vchip.miss:hover { border-style: solid; border-color: var(--a1); }
+.vsum { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.vsum div { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 14px 18px; }
+.vsum b { display: block; font-size: 34px; line-height: 1; letter-spacing: -.03em; background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.vsum span { font-size: 14px; color: var(--muted); font-weight: 600; }
+.vh { margin: 26px 0 10px; font-size: 18px; }
+.vres { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 18px; background: var(--panel); margin-bottom: 10px; }
+.vres.ready { border-left: 4px solid var(--a1); }
+.vres-main { display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1 1 240px; }
+.vres-main b { display: block; }
+.vres-main small { color: var(--muted); font-size: 13px; }
+.vres-main:hover b { color: var(--accent); }
+.vmiss { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; flex: 1 1 100%; }
+.vmiss > small { font-size: 12px; font-weight: 700; color: var(--muted); margin-right: 2px; }
+.vmiss .btn { margin-left: auto; }
+.vfar { margin-top: 18px; }
+.vfar summary { cursor: pointer; font-weight: 600; color: var(--muted); margin-bottom: 10px; }
+@media (max-width: 900px) {
+  .vwrap { grid-template-columns: 1fr; }
+  .vpick { position: static; max-height: none; overflow: visible; }
+  .vpickhead { position: static; }
+}
+@media (max-width: 900px) { .vwrap.vnone .vpick { order: -1; } }

@@ -10,7 +10,7 @@
   const FILE = 'cookinary-daten.json';
   const API = 'https://api.github.com';
   // Diese Daten werden synchronisiert (alles andere bleibt pro Gerät)
-  const SYNC_KEYS = ['user', 'hidden', 'favs', 'shop', 'plan', 'portions', 'seeded', 'deleted', 'teig'];
+  const SYNC_KEYS = ['user', 'hidden', 'favs', 'shop', 'plan', 'portions', 'seeded', 'deleted', 'teig', 'vorrat'];
   const isSynced = k => SYNC_KEYS.includes(k) || /^off_/.test(k);
 
   // Eigene Einstellungen direkt im localStorage (lösen selbst keinen Sync aus)

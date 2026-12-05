@@ -168,6 +168,17 @@
     for (let i = 1; i <= 4; i++) s += '<i class="' + (i <= n ? 'on' : '') + '"></i>';
     return s + (label ? '<small>' + esc(label) + '</small>' : '') + '</span>';
   }
+  // Zutatenname -> Vergleichsschlüssel („Zwiebeln, fein gehackt“ -> „zwiebel“)
+  const ING_ALIAS = { eier: 'ei', 'schwarzer pfeffer': 'pfeffer', 'schluck wasser': 'wasser', knoblauchzehen: 'knoblauch', tomate: 'tomaten' };
+  function ingKey(n) {
+    let s = ' ' + String(n).toLowerCase().replace(/\(.*?\)/g, ' ').replace(/,.*$/, '') + ' ';
+    const ground = /gemahlen/.test(s) && /koriander/.test(s);
+    s = s.replace(/\s(frische?[sn]?|getrocknete?[sn]?|gemahlene?[sn]?|ganze?|gehackte?|trockene[rn]?|heißes|kaltes|lauwarmes|zimmerwarme?)(?=\s)/g, ' ').replace(/\s+/g, ' ').trim();
+    if (ground) s = 'koriander gemahlen';
+    return ING_ALIAS[s] || s;
+  }
+  // Teile einer Zutat: „Salz & Pfeffer“ = beides, „Reis oder Brot“ = eins davon
+  const ingParts = n => String(n).split(/\s*&\s*/).map(p => p.split(/\s+oder\s+/i).map(x => ({ k: ingKey(x), n: x.replace(/\(.*?\)/g, '').replace(/,.*$/, '').trim() })).filter(a => a.k)).filter(p => p.length);
   function card(r, i, wide) {
     return '<a class="card reveal' + (wide ? ' wide' : '') + '" style="--i:' + (i || 0) + '" href="#/r/' + encodeURIComponent(r.id) + '">' + ph(r) +
       '<span class="pill">' + ic('clock') + fmtTime(r.time) + '</span>' +
@@ -190,7 +201,7 @@
 
   /* ---------- Rahmen: Seitenleiste, Kopf, Leiste ---------- */
   const NAV = [
-    { g: 'Kochen', items: [['', 'home', 'Start'], ['rezepte', 'book', 'Rezepte'], ['erstellen', 'sparkles', 'Rezepte erstellen'], ['teig', 'pizza', 'Teig']] },
+    { g: 'Kochen', items: [['', 'home', 'Start'], ['rezepte', 'book', 'Rezepte'], ['vorrat', 'pot', 'Was koche ich?'], ['erstellen', 'sparkles', 'Rezepte erstellen'], ['teig', 'pizza', 'Teig']] },
     { g: 'Planen', items: [['planer', 'calendar', 'Wochenplaner'], ['einkauf', 'cart', 'Einkaufsliste']] },
     { g: 'Lernen', items: [['grundlagen', 'learn', 'Grundlagen']] }
   ];
@@ -244,7 +255,8 @@
       planer: pagePlan, grundlagen: pageLearn, technik: () => pageTech(a), neu: () => pageForm(a),
       erstellen: () => window.pageChat ? window.pageChat(app, q) : notFound(),
       sync: () => window.pageSync ? window.pageSync(app) : notFound(),
-      teig: () => window.pageTeig ? window.pageTeig(app, q, a) : notFound()
+      teig: () => window.pageTeig ? window.pageTeig(app, q, a) : notFound(),
+      vorrat: () => window.pageVorrat ? window.pageVorrat(app, q) : notFound()
     };
     (pages[p] || notFound)(q);
     renderShell();
@@ -283,10 +295,10 @@
         (heroR.length > 1 ? '<div class="dots">' + heroR.map((r, i) => '<button class="dot' + (i ? '' : ' on') + '" data-act="slide" data-i="' + i + '" aria-label="Bild ' + (i + 1) + '"></button>').join('') + '</div>' : '') + '</section>';
     }
     const tiles = [
-      ['rezepte', 'book', 'Rezepte', rs.length + ' im Kochbuch'], ['erstellen', 'sparkles', 'Rezepte erstellen', 'Mit KI verbessern & erfinden'],
+      ['rezepte', 'book', 'Rezepte', rs.length + ' im Kochbuch'], ['vorrat', 'pot', 'Was koche ich?', 'Rezepte aus deinem Vorrat'], ['erstellen', 'sparkles', 'Rezepte erstellen', 'Mit KI verbessern & erfinden'],
       ['planer', 'calendar', 'Wochenplaner', 'Was gibt es wann?'], ['einkauf', 'cart', 'Einkaufsliste', shopOpen ? shopOpen + ' offen' : 'Alles erledigt'],
       ['grundlagen', 'learn', 'Grundlagen', 'Techniken, Schnitte, Hitze'], ['neu', 'plus', 'Rezept hinzufügen', 'Eigenes Rezept eintragen'],
-      ['teig', 'pizza', 'Teig', 'Rechner, Zeitplan, Versuche'], ['sync', 'sync', 'Synchronisieren', 'PC & Handy abgleichen']];
+      ['teig', 'pizza', 'Teig', 'Rechner, Zeitplan, Versuche']];
     s += '<div class="tiles">' + tiles.map((t, i) => '<a class="tile reveal" style="--i:' + i + '" href="#/' + t[0] + '"><span class="ti">' + ic(t[1]) + '</span><span><b>' + t[2] + '</b><small>' + t[3] + '</small></span></a>').join('') + '</div>';
     if (rs.every(r => r.example)) {
       s += '<div class="note reveal" style="margin-top:22px">Hier stehen gerade nur <b>Beispielrezepte</b>. Füge über <a class="term" href="#/neu">Rezept hinzufügen</a> deine eigenen hinzu oder lass dir im <a class="term" href="#/erstellen">Chat</a> eins erstellen. Beispiele kannst du auf der Rezeptseite ausblenden.</div>';
@@ -604,11 +616,40 @@
   }
 
   /* ---------- Kochmodus ---------- */
-  let cook = { id: null, i: 0 };
+  let cook = { id: null, i: 0 }, wake = null;
+  // Display anlassen, solange gekocht wird
+  async function wakeOn() {
+    try { if ('wakeLock' in navigator && !wake && document.visibilityState === 'visible') { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; const w = $('#wakeind'); if (w) w.classList.remove('on'); }); } } catch (e) { wake = null; }
+    const w = $('#wakeind'); if (w) w.classList.toggle('on', !!wake);
+  }
+  function wakeOff() { if (wake) { try { wake.release(); } catch (e) { } wake = null; } }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && document.body.classList.contains('cooking')) wakeOn(); });
+  // Minuten aus dem Text holen, wenn der Schritt keine Timer-Zeit hat („10–12 Minuten“ -> 10)
+  function stepMin(st) {
+    if (st.min) return st.min;
+    const m = String(st.d).match(/(\d+(?:[,.]\d+)?)\s*(?:[–-]\s*\d+(?:[,.]\d+)?\s*)?(Min\.?|Minuten)\b/i);
+    if (m) return Math.round(parseFloat(m[1].replace(',', '.')));
+    const h = String(st.d).match(/(\d+(?:[,.]\d+)?)\s*(?:[–-]\s*\d+(?:[,.]\d+)?\s*)?(Std\.?|Stunden?)\b/i);
+    return h ? Math.round(parseFloat(h[1].replace(',', '.')) * 60) : 0;
+  }
+  // Welche Zutaten kommen in diesem Schritt vor?
+  function stepIngs(r, st) {
+    const txt = ' ' + (st.t + ' ' + st.d).toLowerCase().replace(/\{\{[^}]*\}\}/g, ' ') + ' ';
+    const out = [];
+    r.groups.forEach((g, gi) => g.items.forEach((it, ii) => {
+      const hit = ingParts(it.n).some(p => p.some(a => {
+        const w = a.k.split(' ').pop().replace(/(en|n|e)$/, '');
+        return w.length >= 3 && new RegExp('[^a-zäöüß]' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).test(txt);
+      }));
+      if (hit) out.push(gi + '-' + ii);
+    }));
+    return out;
+  }
   function pageCook(id) {
     const r = getR(id);
     if (!r) return notFound();
     document.body.classList.add('cooking');
+    wakeOn(); onLeave(wakeOff);
     if (cook.id !== id) cook = { id, i: 0, dir: 1 };
     const n = r.steps.length, np = curPortions(id), f = np / r.serves;
     if (cook.i >= n) {
@@ -618,22 +659,40 @@
         '<div class="btns" style="justify-content:center"><a class="btn main" href="#/r/' + encodeURIComponent(r.id) + '">Zurück zum Rezept</a><button class="btn" data-act="cookgo" data-i="0">Noch einmal</button></div></div></div>';
       cook.i = n; return;
     }
-    const st = r.steps[cook.i];
-    app.innerHTML = '<div class="cookhead"><a class="btn small" href="#/r/' + encodeURIComponent(r.id) + '">' + ic('x') + 'Beenden</a><b>' + esc(r.title) + '</b><span class="count" style="margin:0">Schritt ' + (cook.i + 1) + ' von ' + n + '</span></div>' +
+    const st = r.steps[cook.i], min = stepMin(st), now = stepIngs(r, st), next = r.steps[cook.i + 1];
+    const qty = it => esc(fmtQ(it.q == null ? null : it.q * f, it.u)) + ' ' + esc(it.u);
+    const nowList = now.map(k => { const [gi, ii] = k.split('-').map(Number); return r.groups[gi].items[ii]; });
+    app.innerHTML = '<div class="cookhead"><a class="btn small" href="#/r/' + encodeURIComponent(r.id) + '">' + ic('x') + 'Beenden</a><b>' + esc(r.title) + '</b>' +
+      '<span class="wakeind' + (wake ? ' on' : '') + '" id="wakeind" title="Das Display bleibt an, solange der Kochmodus offen ist">' + ic('sun') + '<span>Display bleibt an</span></span></div>' +
       '<div class="cookprog"><i style="--from:' + (cook.i / n * 100) + '%;--to:' + ((cook.i + 1) / n * 100) + '%"></i></div>' +
-      '<div class="cookcols"><div><div class="sechead"><h3>Zutaten für ' + fmtQ(np, '') + ' Port.' + (pantry.id === id && pantry.n != null ? ' <small class="pnote">nach deinem Vorrat</small>' : '') + '</h3></div>' + r.groups.map(g => '<div class="group"><h3>' + esc(g.name) + '</h3>' +
-        g.items.map(it => '<div class="ing"><span>' + esc(it.n) + '</span><span class="q">' + esc(fmtQ(it.q == null ? null : it.q * f, it.u)) + ' ' + esc(it.u) + '</span></div>').join('') + '</div>').join('') + '</div>' +
-      '<div class="cookstep" style="--dir:' + cook.dir + '"><span class="eyebrow">Schritt ' + (cook.i + 1) + '</span><h1>' + esc(st.t) + '</h1><p class="cooktext">' + stepText(st.d) + '</p>' +
-      (st.min ? '<button class="btn main" style="margin-top:20px" data-act="timer" data-min="' + st.min + '" data-label="' + esc(st.t) + '">' + ic('timer') + st.min + ' Min Timer starten</button>' : '') + '</div></div>' +
-      '<div class="cookbar"><button class="btn" data-act="cookgo" data-i="' + (cook.i - 1) + '"' + (cook.i ? '' : ' disabled') + '>' + ic('left') + 'Zurück</button><span>' + (cook.i + 1) + ' / ' + n + '</span>' +
+      '<div class="cookdots" role="tablist" aria-label="Schritte">' + r.steps.map((x, i) => '<button class="' + (i === cook.i ? 'on' : i < cook.i ? 'past' : '') + '" data-act="cookgo" data-i="' + i + '" title="' + esc(x.t) + '" aria-label="Schritt ' + (i + 1) + '">' + (i + 1) + '</button>').join('') + '</div>' +
+      '<div class="cookcols"><div class="cookstep" style="--dir:' + cook.dir + '"><span class="eyebrow">Schritt ' + (cook.i + 1) + ' von ' + n + '</span><h1>' + esc(st.t) + '</h1><p class="cooktext">' + stepText(st.d) + '</p>' +
+      (nowList.length ? '<div class="cooknow"><small>Für diesen Schritt</small>' + nowList.map(it => '<div><span>' + esc(it.n) + '</span><b>' + qty(it) + '</b></div>').join('') + '</div>' : '') +
+      (min ? '<button class="btn main" style="margin-top:20px" data-act="timer" data-min="' + min + '" data-label="' + esc(st.t) + '">' + ic('timer') + (min >= 90 ? fmtTime(min) : min + ' Min') + ' Timer starten</button>' : '') +
+      (next ? '<p class="cooknext"><small>Danach</small>' + esc(next.t) + '</p>' : '') + '</div>' +
+      '<details class="cookings" open><summary><h3>Alle Zutaten für ' + fmtQ(np, '') + ' Port.' + (pantry.id === id && pantry.n != null ? ' <small class="pnote">nach deinem Vorrat</small>' : '') + '</h3></summary>' + r.groups.map((g, gi) => '<div class="group"><h3>' + esc(g.name) + '</h3>' +
+        g.items.map((it, ii) => '<div class="ing' + (now.includes(gi + '-' + ii) ? ' now' : '') + '"><span>' + esc(it.n) + '</span><span class="q">' + qty(it) + '</span></div>').join('') + '</div>').join('') + '</details></div>' +
+      '<div class="cookbar"><button class="btn" data-act="cookgo" data-i="' + (cook.i - 1) + '"' + (cook.i ? '' : ' disabled') + '>' + ic('left') + 'Zurück</button><span>' + (cook.i + 1) + ' / ' + n + '<small>Wischen geht auch</small></span>' +
       '<button class="btn main" data-act="cookgo" data-i="' + (cook.i + 1) + '">' + (cook.i === n - 1 ? 'Fertig' : 'Weiter') + ic(cook.i === n - 1 ? 'check' : 'right') + '</button></div>';
+    if (window.matchMedia('(max-width: 900px)').matches) { const d = $('.cookings'); if (d) d.open = false; }
   }
   function cookGo(i) {
     const r = getR(cook.id); if (!r) return;
     i = Math.max(0, Math.min(r.steps.length, i));
+    if (i === cook.i) return;
+    const open = $('.cookings') ? $('.cookings').open : null;
     cook.dir = i >= cook.i ? 1 : -1; cook.i = i;
     pageCook(cook.id); window.scrollTo(0, 0);
+    if (open != null && $('.cookings')) $('.cookings').open = open;
   }
+  // Wischen im Kochmodus: links = weiter, rechts = zurück
+  let swipe = null;
+  document.addEventListener('touchstart', e => { if (!document.body.classList.contains('cooking') || e.touches.length !== 1 || e.target.closest('input,textarea,.timers')) { swipe = null; return; } swipe = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() }; }, { passive: true });
+  document.addEventListener('touchend', e => {
+    if (!swipe || !document.body.classList.contains('cooking')) return;
+    const t = e.changedTouches[0], dx = t.clientX - swipe.x, dy = t.clientY - swipe.y, dt = Date.now() - swipe.t; swipe = null;
+    if (Math.abs(dx) > 70 && Math.abs(dy) < Math.abs(dx) * .6 && dt < 800) cookGo(cook.i + (dx < 0 ? 1 : -1));
+  }, { passive: true });
 
   /* ---------- Timer ---------- */
   let timers = [], tick = null;
@@ -1146,7 +1205,7 @@
   });
 
   window.addEventListener('hashchange', route);
-  window.CK = { $, $$, esc, store, ic, allRecipes, getR, saveUserRecipe, normalizeRecipe, toast, onLeave, ingLine, fmtQ, fmtTime, iso, openOverlay, closeOverlay, addToShop, planAdd, refresh: () => rerender(), renderShell: () => renderShell() };
+  window.CK = { $, $$, esc, store, ic, mini, card, ingKey, ingParts, allRecipes, getR, saveUserRecipe, normalizeRecipe, toast, onLeave, ingLine, fmtQ, fmtTime, iso, openOverlay, closeOverlay, addToShop, planAdd, refresh: () => rerender(), renderShell: () => renderShell() };
   document.addEventListener('DOMContentLoaded', route);
   if (document.readyState !== 'loading') setTimeout(route, 0);
 })();
