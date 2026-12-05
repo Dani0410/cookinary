@@ -579,8 +579,8 @@
 .vbtns { display: inline-flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
 .vmiss .vbtns .btn { margin-left: 0; }
 .vaibtn svg { color: var(--a1); }
-.vaihint { margin: -4px 0 12px; display: flex; gap: 6px; align-items: flex-start; }
-.vaihint svg { width: 16px; height: 16px; flex: none; margin-top: 3px; color: var(--a1); }
+.vaihint { margin: -4px 0 12px; }
+.vaihint svg { width: 15px; height: 15px; vertical-align: -2px; margin-right: 6px; color: var(--a1); }
 .vai { position: relative; flex: 1 1 100%; border-radius: 14px; padding: 12px 34px 12px 14px; background: var(--panel2); border: 1px solid var(--line); }
 .vai.good { border-left: 4px solid var(--a1); }
 .vai.bad { border-left: 4px solid #f59e0b; }
@@ -597,3 +597,52 @@
 .vai-home { font-style: normal; font-size: 11px; font-weight: 700; color: #10b981; margin-left: 4px; }
 .vai-x { position: absolute; top: 6px; right: 8px; width: 26px; height: 26px; border-radius: 50%; color: var(--muted); font-size: 18px; line-height: 1; }
 .vai-x:hover { background: var(--line); }
+
+/* ---------- Vorrat: Mein Vorrat, aufgebraucht ---------- */
+.vmine { margin: 4px 0 6px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.vmine h4 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 14px 0 8px; }
+.vmine h4 em { font-style: normal; opacity: .7; margin-left: 4px; }
+.vmine h4 small { display: block; text-transform: none; letter-spacing: 0; font-weight: 500; margin-top: 2px; }
+.vchip.mine { display: inline-flex; align-items: center; gap: 4px; padding-right: 4px; cursor: default; }
+.vchip.mine:hover { transform: none; }
+.vchip.mine button { width: 22px; height: 22px; border-radius: 50%; color: #fff; font-size: 16px; line-height: 1; background: rgba(255, 255, 255, .18); }
+.vchip.mine button:hover { background: rgba(0, 0, 0, .3); }
+.vaddq { margin-top: 12px; }
+#vqform { margin: 0; }
+.vused { max-width: 520px; margin: 0 auto 22px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 18px; background: var(--panel); text-align: left; }
+.vused > b { display: block; }
+.vused > small { display: block; color: var(--muted); margin: 2px 0 10px; }
+.vused .btn { margin-top: 12px; }
+.vused .btn[disabled] { opacity: .45; pointer-events: none; }
+.vused-ok { display: flex; gap: 8px; align-items: center; margin: 0; font-weight: 600; }
+.vused-ok svg { width: 18px; height: 18px; color: var(--a1); }
+
+/* ---------- Teig: Vergleich & Detail-Bewertung ---------- */
+.tvhead .btns { gap: 8px; }
+.tsubs { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 4px 0; }
+.tsubs span { display: inline-flex; align-items: center; gap: 4px; }
+.tsubs small { font-size: 11px; color: var(--muted); font-weight: 600; }
+.tsubs .tstars svg { width: 11px; height: 11px; }
+.tsubhint { font-weight: 500; color: var(--muted); font-size: 12px; margin-left: 6px; }
+.tsubpick { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px 18px; margin-top: 6px; }
+.tsubpick > div { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.tsubpick span { font-size: 14px; font-weight: 600; }
+.tcmp { max-width: 860px; }
+.tcsel { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.tcverdict { display: flex; gap: 8px; align-items: center; margin: 14px 0; padding: 12px 16px; border-radius: 14px; background: var(--panel2); font-size: 15px; }
+.tcverdict svg { width: 18px; height: 18px; color: #f59e0b; flex: none; }
+.tcgrid { border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+.tcrow { display: grid; grid-template-columns: 110px 1fr 1fr; gap: 12px; padding: 9px 14px; border-top: 1px solid var(--line); align-items: start; font-size: 14px; }
+.tcrow:first-child { border-top: 0; }
+.tcrow.diff { background: color-mix(in srgb, var(--a1) 10%, transparent); }
+.tcrow.diff > span:not(.tcl) { font-weight: 700; }
+.tcrow.wa > span:nth-child(2), .tcrow.wb > span:nth-child(3) { color: var(--a1); }
+.tcl { color: var(--muted); font-weight: 600; font-size: 13px; }
+.tcph .phslot, .tcnoph { display: grid; place-items: center; width: 100%; aspect-ratio: 16 / 9; max-height: 170px; border-radius: 12px; overflow: hidden; background: var(--panel2); font-size: 34px; font-style: normal; }
+.tcph img { width: 100%; height: 100%; object-fit: cover; }
+.tcnote { white-space: pre-wrap; margin: 0; font-size: 13px; line-height: 1.5; }
+@media (max-width: 600px) {
+  .tcrow { grid-template-columns: 1fr 1fr; }
+  .tcl { grid-column: 1 / -1; margin-bottom: -6px; }
+  .tcsel { grid-template-columns: 1fr; }
+}

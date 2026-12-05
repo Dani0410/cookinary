@@ -27,7 +27,7 @@
   async function askAI(x, v, cat) {
     const k = aiKey(x), r = x.r;
     ai[k] = { busy: true }; render();
-    const have = v.have.map(h => (cat.map[h] || {}).n || h).concat(v.basics ? ['Salz', 'Pfeffer', 'Öl', 'Zucker'] : []);
+    const have = v.have.map(h => nameOf(cat, v, h)).concat(v.basics ? ['Salz', 'Pfeffer', 'Öl', 'Zucker'] : []);
     try {
       const res = await CKAI.json('Du bist ein erfahrener Koch und hilfst beim Kochen mit dem, was zuhause ist. Antworte auf Deutsch (Österreich) und NUR mit JSON: ' +
         '{"ok": true/false (lässt sich das Gericht ohne Einkaufen gut kochen?), "fazit": "ein kurzer Satz, höchstens 14 Wörter", ' +
@@ -46,7 +46,7 @@
 
   // Anzeigename ohne „frisch“, „getrocknet“ …
   const clean = n => n.replace(/(^|\s)(frische?[sn]?|getrocknete?[sn]?|gemahlene?[sn]?|ganze?|gehackte?|trockene[rn]?|heißes|kaltes|lauwarmes|zimmerwarme?)(?=\s|$)/gi, ' ').replace(/\s+/g, ' ').trim().replace(/^./, c => c.toUpperCase());
-  const get = () => Object.assign({ have: [], basics: true }, store.get('vorrat', {}));
+  const get = () => Object.assign({ have: [], basics: true, names: {} }, store.get('vorrat', {}));
   const put = v => store.set('vorrat', v);
 
   // Alle Zutaten aus allen Rezepten, zusammengefasst nach Schlüssel
@@ -69,6 +69,24 @@
       if (s) { map[s].rs = new Set([...map[s].rs, ...map[k].rs]); alias[k] = s; delete map[k]; }
     });
     return { map, canon: k => { let n = 0; while (alias[k] && n++ < 5) k = alias[k]; return k; } };
+  }
+
+  const nameOf = (cat, v, k) => (cat.map[k] && cat.map[k].n) || (v.names && v.names[k]) || k.replace(/^./, c => c.toUpperCase());
+  // Freie Einträge („Feta, Zitronen“) in den Vorrat legen; gibt die Anzahl neuer Einträge zurück
+  function addNames(names, cat, v) {
+    let n = 0;
+    names.forEach(x => ingParts(x).forEach(p => p.forEach(a => {
+      const k = cat.canon(a.k); if (!k || ALWAYS(k)) return;
+      if (!cat.map[k]) v.names[k] = clean(a.n) || a.n;
+      if (!v.have.includes(k)) { v.have.push(k); n++; }
+    })));
+    return n;
+  }
+  function mine(cat, v) {
+    if (!v.have.length) return '';
+    const xs = v.have.map(k => ({ k, n: nameOf(cat, v, k) })).sort((a, b) => a.n.localeCompare(b.n, 'de'));
+    return '<div class="vmine"><h4>Mein Vorrat <em>' + xs.length + '</em><small>Tippe auf ×, wenn etwas leer oder abgelaufen ist.</small></h4><div class="vchips">' +
+      xs.map(x => '<span class="vchip on mine">' + esc(x.n) + '<button data-vr="toggle" data-k="' + esc(x.k) + '" aria-label="' + esc(x.n) + ' aus dem Vorrat nehmen" title="Nicht mehr da">×</button></span>').join('') + '</div></div>';
   }
 
   function evaluate(cat, v) {
@@ -110,36 +128,63 @@
   function picker(cat, v) {
     const have = new Set(v.have), w = q.trim().toLowerCase();
     const list = Object.values(cat.map).filter(e => !(v.basics && BASICS.includes(e.k)) && (!w || e.n.toLowerCase().includes(w) || e.k.includes(w)));
-    if (!list.length) return '<p class="sidenote">Keine Zutat gefunden.</p>';
+    const exact = w && list.some(e => e.n.toLowerCase() === w || e.k === cat.canon(ingKey(w)));
+    const addBtn = w && !exact ? '<button class="btn small vaddq" data-vr="addq">' + ic('plus') + '„' + esc(q.trim()) + '“ zum Vorrat hinzufügen</button>' : '';
+    if (!list.length) return addBtn || '<p class="sidenote">Keine Zutat gefunden.</p>';
     return Object.keys(CATS).filter(c => list.some(e => (CATS[e.cat] ? e.cat : 'sonst') === c)).map(c => {
       const xs = list.filter(e => (CATS[e.cat] ? e.cat : 'sonst') === c).sort((a, b) => a.n.localeCompare(b.n, 'de'));
       return '<div class="vcat"><h4>' + esc(CATS[c]) + ' <em>' + xs.filter(e => have.has(e.k)).length + '/' + xs.length + '</em></h4><div class="vchips">' +
         xs.map(e => '<button class="vchip' + (have.has(e.k) ? ' on' : '') + '" data-vr="toggle" data-k="' + esc(e.k) + '" aria-pressed="' + have.has(e.k) + '" title="In ' + e.rs.size + ' Rezept' + (e.rs.size === 1 ? '' : 'en') + '">' + esc(e.n) + '</button>').join('') + '</div></div>';
-    }).join('');
+    }).join('') + addBtn;
   }
 
   function render(keepFocus) {
     const cat = catalog(), v = get();
     $('#vresults').innerHTML = results(cat, v);
     $('#vpicker').innerHTML = picker(cat, v);
+    $('#vmine').innerHTML = mine(cat, v);
     $('.vwrap').classList.toggle('vnone', !v.have.length);
-    $('#vcount').textContent = v.have.length ? v.have.length + ' ausgewählt' : '';
+    $('#vcount').textContent = v.have.length ? v.have.length + ' im Vorrat' : '';
   }
+
+  window.CKVORRAT = {
+    // Beim Abhaken im Einkauf: gibt die neu gemerkten Schlüssel zurück
+    add(names) { const cat = catalog(), v = get(), before = v.have.slice(); addNames(names, cat, v); put(v); return v.have.filter(k => !before.includes(k)); },
+    remove(keys) { const v = get(); v.have = v.have.filter(k => !keys.includes(k)); put(v); },
+    // Nach dem Kochen: Zutaten des Rezepts, die im Vorrat stehen
+    usedBox(r) {
+      const cat = catalog(), v = get(), ks = [];
+      r.groups.forEach(g => g.items.forEach(it => ingParts(it.n).forEach(p => p.forEach(a => { const k = cat.canon(a.k); if (v.have.includes(k) && !ks.includes(k)) ks.push(k); }))));
+      if (!ks.length) return '';
+      return '<div class="vused"><b>Ist etwas aufgebraucht?</b><small>Tippe an, was jetzt leer ist – es kommt aus deinem Vorrat.</small><div class="vchips">' +
+        ks.map(k => '<button class="vchip" data-vr="used" data-k="' + esc(k) + '">' + esc(nameOf(cat, v, k)) + '</button>').join('') + '</div><button class="btn small" data-vr="useddone" disabled>' + ic('check') + 'Aus dem Vorrat nehmen</button></div>';
+    }
+  };
 
   window.pageVorrat = function (app) {
     const v = get();
-    app.innerHTML = '<span class="eyebrow">Vorrat</span><h1>Was koche ich heute?</h1><p class="lead">Hake an, was du zuhause hast. Cookinary zeigt dir, welche deiner Rezepte sofort gehen – und wo dir nur ein, zwei Dinge fehlen.</p>' +
+    app.innerHTML = '<span class="eyebrow">Vorrat</span><h1>Was koche ich heute?</h1><p class="lead">Hake an, was du zuhause hast – Cookinary merkt es sich. Du siehst, welche deiner Rezepte sofort gehen und wo nur ein, zwei Dinge fehlen. Was du im Einkauf abhakst, kommt automatisch dazu.</p>' +
       '<div class="vwrap"><section class="vcol"><div id="vresults"></div></section>' +
       '<section class="vcol vpick"><div class="vpickhead"><h2>Was du da hast <small id="vcount"></small></h2>' +
-      '<input id="vq" type="search" placeholder="Zutat suchen …" value="' + esc(q) + '" autocomplete="off">' +
+      '<form id="vqform" autocomplete="off"><input id="vq" type="search" placeholder="Suchen oder hinzufügen …" value="' + esc(q) + '" enterkeyhint="done"></form>' +
       '<label class="vbasic"><input type="checkbox" id="vbasics"' + (v.basics ? ' checked' : '') + '><span>Salz, Pfeffer, Öl und Zucker hab ich immer</span></label>' +
       '<div class="btns"><button class="btn small" data-vr="fromshop" title="Abgehakte Einträge der Einkaufsliste übernehmen">' + ic('cart') + 'Vom Einkauf übernehmen</button><button class="btn small" data-vr="clear">Alles abwählen</button></div></div>' +
-      '<div id="vpicker"></div></section></div>';
+      '<div id="vmine"></div><div id="vpicker"></div></section></div>';
     render();
   };
 
   document.addEventListener('input', e => {
     if (e.target.id === 'vq') { q = e.target.value; $('#vpicker').innerHTML = picker(catalog(), get()); }
+  });
+  document.addEventListener('submit', e => {
+    if (e.target.id !== 'vqform') return;
+    e.preventDefault();
+    const w = q.trim(); if (!w) return;
+    const cat = catalog(), v = get(), hit = Object.values(cat.map).filter(x => x.n.toLowerCase().includes(w.toLowerCase()) || x.k.includes(w.toLowerCase()));
+    // Genau ein Treffer im Katalog -> den nehmen, sonst als eigenen Eintrag speichern
+    if (hit.length === 1) { if (!v.have.includes(hit[0].k)) v.have.push(hit[0].k); }
+    else addNames([w], cat, v);
+    put(v); q = ''; $('#vq').value = ''; render(); toast('Im Vorrat: ' + (hit.length === 1 ? hit[0].n : w), 'check');
   });
   document.addEventListener('change', e => {
     if (e.target.id === 'vbasics') { const v = get(); v.basics = e.target.checked; put(v); render(); }
@@ -153,11 +198,19 @@
       else v.have.splice(i, 1);
       put(v); render();
     }
-    if (act === 'clear') { if (!v.have.length) return; if (!confirm('Alle angehakten Zutaten abwählen?')) return; v.have = []; put(v); render(); }
+    if (act === 'addq') { const f = $('#vqform'); if (f) f.requestSubmit(); return; }
+    if (act === 'used') { el.classList.toggle('on'); const b = $('[data-vr="useddone"]'); if (b) b.disabled = !$$('.vused .vchip.on').length; return; }
+    if (act === 'useddone') {
+      const ks = $$('.vused .vchip.on').map(b => b.dataset.k); if (!ks.length) return;
+      v.have = v.have.filter(k => !ks.includes(k)); put(v);
+      const box = $('.vused'); if (box) box.innerHTML = '<p class="vused-ok">' + ic('check') + ks.length + ' Zutat' + (ks.length === 1 ? '' : 'en') + ' aus dem Vorrat genommen.</p>';
+      return;
+    }
+    if (act === 'clear') { if (!v.have.length) return; if (!confirm('Den ganzen Vorrat leeren?')) return; v.have = []; v.names = {}; put(v); render(); }
     if (act === 'fromshop') {
       const cat = catalog(), done = store.get('shop', []).filter(x => x.done);
       let n = 0;
-      done.forEach(x => ingParts(x.n).forEach(p => p.forEach(a => { const k = cat.canon(a.k); if (cat.map[k] && !v.have.includes(k)) { v.have.push(k); n++; } })));
+      n = addNames(done.map(x => x.n), cat, v);
       put(v); render();
       toast(n ? n + ' Zutat' + (n === 1 ? '' : 'en') + ' übernommen' : 'Keine passenden abgehakten Einträge auf der Einkaufsliste', n ? 'check' : 'info');
     }

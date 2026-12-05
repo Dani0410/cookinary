@@ -254,6 +254,23 @@
     return x && !isNaN(x) ? x : defaultBake(d);
   }
   function schedule(d) { const b = bakeDate(d); return (d.plan || []).slice().sort((a, c) => c.h - a.h).map(s => Object.assign({}, s, { at: new Date(b.getTime() - s.h * 3600e3) })); }
+  // Zeitplan als Kalenderdatei (.ics) – mit Erinnerung zu jedem Schritt
+  function icsExport(d) {
+    const list = schedule(d).filter(s => s.at > Date.now());
+    if (!list.length) return toast('Der Termin liegt in der Vergangenheit', 'info');
+    const u = x => x.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+    const t = x => String(x || '').replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/([,;])/g, '\\$1');
+    const now = u(new Date()), b = bakeDate(d);
+    const ev = list.map((s, i) => ['BEGIN:VEVENT', 'UID:' + d.id + '-' + b.getTime() + '-' + i + '@cookinary', 'DTSTAMP:' + now, 'DTSTART:' + u(s.at), 'DURATION:PT15M',
+      'SUMMARY:' + t(d.emoji + ' ' + s.t), 'DESCRIPTION:' + t((s.d || '') + '\n\n' + d.name + ' – Backen am ' + b.toLocaleString('de-AT', { weekday: 'short', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })),
+      'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + t(s.t), 'TRIGGER:-PT0M', 'END:VALARM', 'END:VEVENT'].join('\r\n'));
+    const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Cookinary//Teig//DE', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH'].concat(ev, ['END:VCALENDAR']).join('\r\n') + '\r\n';
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar;charset=utf-8' }));
+    a.download = 'teig-' + d.id + '-' + iso(b) + '.ics';
+    document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+    toast(list.length + ' Termine als Kalenderdatei – öffnen, um sie zu übernehmen', 'calendar');
+  }
   function tabZeitplan(d) {
     if (!(d.plan || []).length) return '<div class="empty">Für ' + esc(d.name) + ' gibt es noch keinen Zeitplan.<div class="btns" style="justify-content:center;margin-top:14px"><button class="btn main" data-tg="editd">' + ic('edit') + 'Schritte hinzufügen</button></div></div>';
     const b = bakeDate(d), list = schedule(d), now = Date.now();
@@ -262,7 +279,7 @@
     return '<div class="tplan"><div class="lpanel"><label class="f">Wann willst du backen?<input type="datetime-local" id="tbake" value="' + toLocalInput(b) + '"></label>' +
       '<p class="sidenote">Gerechnet nach deinem Zeitplan für ' + esc(d.name) + ' – rund ' + nf(lead(d), 1) + ' Stunden vorher geht es los.</p>' +
       (late ? '<p class="syncerr">' + ic('info') + 'Für diesen Termin hättest du schon anfangen müssen. Wähle einen späteren Backtermin.</p>' : '') +
-      '<div class="btns"><button class="btn main" data-tg="plan">' + ic('calendar') + 'In den Wochenplaner eintragen</button><button class="btn small" data-tg="editd">' + ic('edit') + 'Schritte ändern</button></div></div>' +
+      '<div class="btns"><button class="btn main" data-tg="plan">' + ic('calendar') + 'In den Wochenplaner eintragen</button><button class="btn" data-tg="ics">' + ic('download') + 'In den Kalender (mit Erinnerung)</button><button class="btn small" data-tg="editd">' + ic('edit') + 'Schritte ändern</button></div></div>' +
       '<ol class="ttl">' + list.map(s => '<li class="' + (s.at < now ? 'past' : s === next ? 'next' : '') + '"><span class="ttime"><b>' + WDS[s.at.getDay()] + ' ' + hm(s.at) + '</b><small>' + s.at.getDate() + '.' + (s.at.getMonth() + 1) + '.</small></span>' +
         '<span class="tdot"></span><span class="ttext"><b>' + esc(s.t) + (s === next ? ' <em>als Nächstes</em>' : '') + '</b><small>' + esc(s.d) + '</small></span></li>').join('') + '</ol></div>';
   }
@@ -423,21 +440,55 @@
     if (n.flour) c.push(esc(n.flour));
     return c.length ? '<div class="tchips">' + c.map(x => '<span>' + x + '</span>').join('') + '</div>' : '';
   }
+  const SUBS = [['kruste', 'Kruste'], ['krume', 'Krume'], ['geschmack', 'Geschmack'], ['optik', 'Optik']];
+  const subHtml = n => n.sub && SUBS.some(([k]) => n.sub[k]) ? '<div class="tsubs">' + SUBS.filter(([k]) => n.sub[k]).map(([k, l]) => '<span><small>' + l + '</small>' + stars(n.sub[k]) + '</span>').join('') + '</div>' : '';
+  // Gesamtnote für den Vergleich: Schnitt der Detail-Noten, sonst die Sterne
+  const score = n => { const v = n.sub ? SUBS.map(([k]) => n.sub[k]).filter(Boolean) : []; return v.length ? v.reduce((a, b) => a + b, 0) / v.length : (n.rating || 0); };
+  let cmp = null; // { dough, a, b }
+  function compareHtml() {
+    const d = dough(cmp.dough), list = notesOf(cmp.dough).sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.created || 0) - (a.created || 0));
+    const A = list.find(n => n.id === cmp.a) || list[1] || list[0], B = list.find(n => n.id === cmp.b) || list[0];
+    const opt = sel => list.map(n => '<option value="' + esc(n.id) + '"' + (n.id === sel.id ? ' selected' : '') + '>' + esc((n.title || 'Versuch') + ' · ' + fmtDate(n.date)) + '</option>').join('');
+    const val = (n, k) => k === 'hyd' ? (n.hyd ? nf(n.hyd, 1) + ' %' : '') : k === 'ball' ? (n.ball ? nf(n.ball) + ' g' : '') : k === 'hours' ? (n.hours ? nf(n.hours, 1) + ' Std.' : '') : k === 'temp' ? (n.temp ? nf(n.temp) + ' °C' : '') : esc(n[k] || '');
+    const rows = [['date', 'Datum'], ['method', 'Methode'], ['flour', 'Mehl'], ['hyd', 'Hydratation'], ['ball', 'Gewicht'], ['hours', 'Gehzeit'], ['temp', 'Ofen']];
+    const row = (l, a, b, diff, cls) => '<div class="tcrow' + (diff ? ' diff' : '') + (cls ? ' ' + cls : '') + '"><span class="tcl">' + l + '</span><span>' + (a || '–') + '</span><span>' + (b || '–') + '</span></div>';
+    let body = '<div class="tcrow tcph"><span class="tcl"></span>' + [A, B].map(n => '<span>' + (n.photos && n.photos.length ? ph(n.photos[0]) : '<i class="tcnoph">' + esc(d.emoji) + '</i>') + '</span>').join('') + '</div>';
+    body += rows.map(([k, l]) => { const a = k === 'date' ? fmtDate(A.date) : val(A, k), b = k === 'date' ? fmtDate(B.date) : val(B, k); return row(l, a, b, k !== 'date' && a !== b); }).join('');
+    body += row('Bewertung', stars(A.rating), stars(B.rating), (A.rating || 0) !== (B.rating || 0));
+    SUBS.forEach(([k, l]) => { const a = (A.sub || {})[k] || 0, b = (B.sub || {})[k] || 0; if (a || b) body += row(l, a ? stars(a) : '', b ? stars(b) : '', a !== b, a > b ? 'wa' : b > a ? 'wb' : ''); });
+    body += row('Notizen', '<p class="tcnote">' + esc(A.text || '') + '</p>', '<p class="tcnote">' + esc(B.text || '') + '</p>', false);
+    const sa = score(A), sb = score(B);
+    const verdict = A.id === B.id ? 'Wähle zwei verschiedene Versuche.' : !sa && !sb ? 'Noch keine Bewertung – vergib Sterne, dann siehst du hier den Gewinner.' : sa === sb ? 'Gleichstand – schau auf die Unterschiede oben.' : !sa || !sb ? esc(((sa ? B : A).title) || 'Ein Versuch') + ' ist noch nicht bewertet – vergib Sterne für einen fairen Vergleich.' : 'Besser: <b>' + esc((sa > sb ? A : B).title || 'Versuch') + '</b> (' + nf(Math.max(sa, sb), 1) + ' zu ' + nf(Math.min(sa, sb), 1) + ' Sternen)';
+    return '<div class="tcsel"><label class="f">Versuch A<select id="tca">' + opt(A) + '</select></label><label class="f">Versuch B<select id="tcb">' + opt(B) + '</select></label></div>' +
+      '<div class="tcverdict">' + ic('star') + '<span>' + verdict + '</span></div><div class="tcgrid">' + body + '</div><p class="sidenote">Unterschiede sind farbig markiert.</p>';
+  }
+  function openCompare(doughId) {
+    const list = notesOf(doughId).sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.created || 0) - (a.created || 0));
+    if (list.length < 2) return toast('Für einen Vergleich brauchst du mindestens zwei Versuche', 'info');
+    cmp = { dough: doughId, a: list[1].id, b: list[0].id };
+    openOverlay('<div class="modal tmodal tcmp"><div class="mhead"><div><span class="eyebrow">' + esc(dough(doughId).emoji + ' ' + dough(doughId).name) + '</span><h2>Versuche vergleichen</h2></div><button class="iconbtn flat" data-act="close" aria-label="Schließen">' + ic('x') + '</button></div><div class="tmscroll" id="tcbody">' + compareHtml() + '</div></div>');
+    CKPHOTO.hydrate($('#overlay'));
+  }
+  document.addEventListener('change', e => {
+    if (!cmp || !(e.target.id === 'tca' || e.target.id === 'tcb')) return;
+    cmp[e.target.id === 'tca' ? 'a' : 'b'] = e.target.value;
+    $('#tcbody').innerHTML = compareHtml(); CKPHOTO.hydrate($('#tcbody'));
+  });
   const ph = id => '<span class="phslot"><img data-photo="' + esc(id) + '" alt=""></span>';
   function tabVersuche(d) {
     const notes = notesOf(d.id).sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.created || 0) - (a.created || 0));
     const pend = window.CKPHOTO && window.CKSYNC && CKSYNC.configured() ? CKPHOTO.pending() : 0;
-    return '<div class="tvhead"><p class="seclead">Halte fest, was du mit ' + esc(d.name) + ' ausprobiert hast – mit Werten, Bewertung und Fotos.</p><button class="btn main" data-tg="new">' + ic('plus') + 'Neuer Versuch</button></div>' +
+    return '<div class="tvhead"><p class="seclead">Halte fest, was du mit ' + esc(d.name) + ' ausprobiert hast – mit Werten, Bewertung und Fotos.</p><span class="btns">' + (notes.length >= 2 ? '<button class="btn" data-tg="compare">' + ic('swap') + 'Vergleichen</button>' : '') + '<button class="btn main" data-tg="new">' + ic('plus') + 'Neuer Versuch</button></span></div>' +
       (pend ? '<p class="sidenote">' + ic('cloud') + ' ' + pend + (pend === 1 ? ' Foto wartet' : ' Fotos warten') + ' aufs Hochladen.</p>' : '') +
       (notes.length ? '<div class="tvgrid">' + notes.map(n => '<button class="tvcard" data-tg="open" data-id="' + esc(n.id) + '">' +
         (n.photos && n.photos.length ? '<span class="tvph">' + ph(n.photos[0]) + (n.photos.length > 1 ? '<em>+' + (n.photos.length - 1) + '</em>' : '') + '</span>' : '<span class="tvph none" style="--c1:' + esc(d.c1 || '#10b981') + ';--c2:' + esc(d.c2 || '#3b82f6') + '"><span>' + esc(d.emoji) + '</span></span>') +
-        '<span class="tvbody"><small>' + fmtDate(n.date) + '</small><b>' + esc(n.title || 'Versuch') + '</b>' + stars(n.rating) + chips(n) + (n.text ? '<p>' + esc(n.text.slice(0, 140)) + (n.text.length > 140 ? ' …' : '') + '</p>' : '') + '</span></button>').join('') + '</div>'
+        '<span class="tvbody"><small>' + fmtDate(n.date) + '</small><b>' + esc(n.title || 'Versuch') + '</b>' + stars(n.rating) + subHtml(n) + chips(n) + (n.text ? '<p>' + esc(n.text.slice(0, 140)) + (n.text.length > 140 ? ' …' : '') + '</p>' : '') + '</span></button>').join('') + '</div>'
         : '<div class="empty">Noch keine Versuche notiert. Leg los mit <b>Neuer Versuch</b> – oder im Rechner auf <b>Als Versuch notieren</b> tippen.</div>');
   }
   function openNote(id) {
     const n = allNotes().find(x => x.id === id); if (!n) return;
     openOverlay('<div class="modal tmodal"><div class="mhead"><div><span class="eyebrow">' + fmtDate(n.date) + '</span><h2>' + esc(n.title || 'Versuch') + '</h2></div><button class="iconbtn flat" data-act="close" aria-label="Schließen">' + ic('x') + '</button></div>' +
-      '<div class="tmscroll">' + stars(n.rating) + chips(n) +
+      '<div class="tmscroll">' + stars(n.rating) + subHtml(n) + chips(n) +
       (n.photos && n.photos.length ? '<div class="tphotos">' + n.photos.map(p => '<button class="tpbtn" data-tg="zoom" data-id="' + esc(p) + '">' + ph(p) + '</button>').join('') + '</div>' : '') +
       (n.text ? '<div class="tp-box"><small>Notizen</small><p class="tnote">' + esc(n.text) + '</p></div>' : '') +
       '<div class="btns"><button class="btn main" data-tg="edit" data-id="' + esc(n.id) + '">' + ic('edit') + 'Bearbeiten</button><button class="btn" data-tg="del" data-id="' + esc(n.id) + '">' + ic('trash') + 'Löschen</button></div></div></div>');
@@ -451,7 +502,7 @@
     const d = dough((old && old.dough) || cur) || dough('biga');
     const c = calcCfg(d);
     const n = Object.assign({ date: iso(new Date()), title: '', method: METHODS[c.method].name, flour: d.id === 'banhmi' ? '' : 'Caputo Cuoco', hyd: c.hyd, ball: c.w, hours: lead(d) || '', temp: '', rating: 0, text: '', photos: [] }, old || {}, preset || {});
-    form = { id: old ? old.id : null, dough: (old && old.dough) || d.id, photos: (n.photos || []).slice(), added: [], removed: [], rating: n.rating || 0 };
+    form = { id: old ? old.id : null, dough: (old && old.dough) || d.id, photos: (n.photos || []).slice(), added: [], removed: [], rating: n.rating || 0, sub: Object.assign({}, n.sub || {}) };
     const sel = ['Biga', 'Poolish', 'Direkt', 'Autolyse', 'Sonstiges'];
     if (n.method && !sel.includes(n.method)) sel.push(n.method);
     openOverlay('<div class="modal tmodal"><div class="mhead"><div><span class="eyebrow">' + esc(d.emoji + ' ' + d.name) + ' · Versuch</span><h2>' + (old ? 'Versuch bearbeiten' : 'Neuer Versuch') + '</h2></div><button class="iconbtn flat" data-tg="cancel" aria-label="Schließen">' + ic('x') + '</button></div>' +
@@ -465,6 +516,7 @@
       '<label class="f">Gehzeit Std.<input type="number" inputmode="decimal" step="0.5" name="hours" value="' + esc(n.hours) + '"></label>' +
       '<label class="f">Ofen °C<input type="number" inputmode="numeric" step="5" name="temp" value="' + esc(n.temp) + '"></label>' +
       '<div class="f wide2">Bewertung<div class="tstars pick" id="trate">' + [1, 2, 3, 4, 5].map(i => '<button type="button" data-tg="rate" data-v="' + i + '" class="' + (i <= form.rating ? 'on' : '') + '" aria-label="' + i + ' Sterne">' + ic('star') + '</button>').join('') + '</div></div>' +
+      '<div class="f wide4">Im Detail <small class="tsubhint">optional – hilft beim Vergleichen</small><div class="tsubpick">' + SUBS.map(([k, l]) => '<div><span>' + l + '</span><div class="tstars pick" data-sub="' + k + '">' + [1, 2, 3, 4, 5].map(i => '<button type="button" data-tg="srate" data-s="' + k + '" data-v="' + i + '" class="' + (i <= (form.sub[k] || 0) ? 'on' : '') + '" aria-label="' + l + ' ' + i + ' Sterne">' + ic('star') + '</button>').join('') + '</div></div>').join('') + '</div></div>' +
       '<label class="f wide4">Notizen<textarea name="text" rows="5" placeholder="Wie war der Teig? Was würdest du nächstes Mal ändern?">' + esc(n.text) + '</textarea></label></div>' +
       '<div class="f">Fotos<div class="tphotos edit" id="tphotos"></div></div>' +
       '<div class="btns"><button class="btn main" type="submit">' + ic('check') + 'Speichern</button><button class="btn" type="button" data-tg="cancel">Abbrechen</button></div></form></div>');
@@ -489,6 +541,7 @@
       hyd: num(f.get('hyd'), ''), ball: num(f.get('ball'), ''), hours: num(f.get('hours'), ''), temp: num(f.get('temp'), ''),
       rating: form.rating, text: String(f.get('text') || '').trim().slice(0, 4000), photos: form.photos.slice(), updated: now
     };
+    const sub = {}; SUBS.forEach(([k]) => { if (form.sub[k]) sub[k] = form.sub[k]; }); if (Object.keys(sub).length) n.sub = sub;
     const i = t.notes.findIndex(x => x.id === n.id);
     const prev = allNotes().find(x => x.id === n.id);
     if (i >= 0) t.notes[i] = n; else t.notes.push(n);
@@ -672,6 +725,9 @@
       CKPHOTO.url(id).then(u => { if (!u) return; const o = document.createElement('div'); o.className = 'tzoom'; o.innerHTML = '<img src="' + u + '" alt="">'; o.addEventListener('click', () => o.remove()); document.body.appendChild(o); });
     }
     else if (a === 'cancel') { e.preventDefault(); closeForm(); }
+    else if (a === 'srate' && form) { const k = el.dataset.s, v = +el.dataset.v; form.sub[k] = form.sub[k] === v ? 0 : v; $$('[data-sub="' + k + '"] button').forEach((b, i) => b.classList.toggle('on', i < form.sub[k])); }
+    else if (a === 'compare' && d) openCompare(d.id);
+    else if (a === 'ics' && d) icsExport(d);
     else if (a === 'rate' && form) { form.rating = form.rating === +el.dataset.v ? 0 : +el.dataset.v; $$('#trate button').forEach((b, i) => b.classList.toggle('on', i < form.rating)); }
     else if (a === 'rmphoto' && form) {
       form.photos = form.photos.filter(p => p !== id);

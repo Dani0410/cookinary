@@ -666,7 +666,7 @@
     if (cook.i >= n) {
       const cols = ['#10b981', '#3b82f6', '#38bdf8', '#34d399', '#6366f1', '#22c55e', '#06b6d4', '#a7f3d0'];
       app.innerHTML = '<div class="donewrap"><div><div class="check"><svg viewBox="0 0 132 132"><circle cx="66" cy="66" r="60"/><path d="M42 68l16 16 32-34"/></svg>' +
-        cols.map((c, i) => '<i style="--c:' + c + ';--r:' + (i * 45) + 'deg"></i>').join('') + '</div><h1>Guten Appetit!</h1><p class="lead" style="margin:0 auto 22px">' + esc(r.title) + ' ist fertig.</p>' +
+        cols.map((c, i) => '<i style="--c:' + c + ';--r:' + (i * 45) + 'deg"></i>').join('') + '</div><h1>Guten Appetit!</h1><p class="lead" style="margin:0 auto 22px">' + esc(r.title) + ' ist fertig.</p>' + (window.CKVORRAT ? CKVORRAT.usedBox(r) : '') +
         '<div class="btns" style="justify-content:center"><a class="btn main" href="#/r/' + encodeURIComponent(r.id) + '">Zurück zum Rezept</a><button class="btn" data-act="cookgo" data-i="0">Noch einmal</button></div></div></div>';
       cook.i = n; return;
     }
@@ -1134,7 +1134,18 @@
       timer() { startTimer(el.dataset.label, +el.dataset.min); },
       tmrx() { timers = timers.filter(t => String(t.id) !== id); renderTimers(); },
       cookgo() { cookGo(+el.dataset.i); },
-      shopchk() { const l = store.get('shop', []); const x = l.find(x => String(x.id) === id); if (x) x.done = el.checked; store.set('shop', l); setTimeout(rerender, 180); },
+      shopchk() {
+        const l = store.get('shop', []); const x = l.find(x => String(x.id) === id);
+        if (x) {
+          x.done = el.checked;
+          // Abgehakt = gekauft -> in den Vorrat; wieder abgehakt -> wieder raus
+          if (window.CKVORRAT) {
+            if (el.checked) { const ks = CKVORRAT.add([x.n]); if (ks.length) { x.vr = ks; toast(x.n + ' ist jetzt im Vorrat', 'check'); } }
+            else if (x.vr) { CKVORRAT.remove(x.vr); delete x.vr; }
+          }
+        }
+        store.set('shop', l); setTimeout(rerender, 180);
+      },
       shopdel() { e.preventDefault(); store.set('shop', store.get('shop', []).filter(x => String(x.id) !== id)); rerender(); },
       shopclean() { store.set('shop', store.get('shop', []).filter(x => !x.done)); rerender(); },
       shopclear() { if (confirm('Ganze Einkaufsliste löschen?')) { store.set('shop', []); rerender(); } },
