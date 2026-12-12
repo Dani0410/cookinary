@@ -256,18 +256,36 @@
     appEl.innerHTML = '<span class="eyebrow">Alle Geräte</span><h1>Synchronisieren</h1><p class="lead">Deine Rezepte, der Wochenplaner, die Einkaufsliste und Favoriten – gleich am PC und am Handy. Gespeichert wird in deinem eigenen, privaten GitHub-Repository.</p>' +
       '<div class="syncgrid"><div class="lpanel">' +
       '<div class="syncstate ' + st + '"><span class="syncbig">' + ic(on ? 'sync' : 'cloud') + '</span><div><b>' + label + '</b><small>' + (on ? 'Repository: ' + esc(c.owner + '/' + c.repo) + ' · zuletzt ' + ago(m.lastSync) : 'Trag unten deine Daten ein.') + '</small>' + (m.error && on ? '<p class="syncerr">' + ic('info') + esc(m.error) + '</p>' : '') + '</div></div>' +
-      (on ? '<div class="btns"><button class="btn main" data-sync="now">' + ic('sync') + 'Jetzt synchronisieren</button><button class="btn" data-sync="off">Trennen</button></div>' : '') +
+      (on ? '<div class="btns"><button class="btn main" data-sync="now">' + ic('sync') + 'Jetzt synchronisieren</button><button class="btn" data-sync="off">Trennen</button>' + (window.PasswordCredential ? '<button class="btn" data-sync="savepw">' + ic('key') + 'Token im Passwort-Manager speichern</button>' : '') + '</div>' : '') +
       '<form class="rform syncform" id="syncform"><div class="fgrid">' +
-      '<label class="f wide2">GitHub-Benutzername<input name="owner" autocomplete="off" autocapitalize="off" spellcheck="false" value="' + esc(c.owner) + '" placeholder="z. B. dani-kocht"></label>' +
+      '<label class="f wide2">GitHub-Benutzername<input name="owner" autocomplete="username" autocapitalize="off" spellcheck="false" value="' + esc(c.owner) + '" placeholder="z. B. dani-kocht"></label>' +
       '<label class="f wide2">Daten-Repository (privat)<input name="repo" autocomplete="off" autocapitalize="off" spellcheck="false" value="' + esc(c.repo || 'cookinary-daten') + '"></label>' +
-      '<label class="f wide4">Zugangsschlüssel (Token)<input name="token" type="password" autocomplete="off" placeholder="' + (token() ? '•••••••• gespeichert' : 'github_pat_…') + '"></label></div>' +
+      '<label class="f wide4">Zugangsschlüssel (Token)<input name="token" type="password" autocomplete="current-password" placeholder="' + (token() ? '•••••••• gespeichert' : 'github_pat_…') + '"></label></div>' +
       '<div class="btns"><button class="btn main" type="submit">' + ic('check') + (on ? 'Speichern & testen' : 'Verbinden') + '</button></div></form>' +
-      '<p class="sidenote">Der Token bleibt nur in diesem Browser. Bei „Sichern“ wird er nicht mitgespeichert. Dein Gemini-Schlüssel wird nicht synchronisiert.</p></div>' +
+      '<p class="sidenote">Der Token bleibt in diesem Browser gespeichert. Wenn dein Browser anbietet, ihn als Passwort zu speichern, sag Ja – dann füllt er ihn auf deinen anderen Geräten automatisch ein. Bei „Sichern“ wird er nicht mitgespeichert.</p></div>' +
       '<div class="lpanel synchelp"><h3>' + ic('info') + 'Einmalig einrichten</h3><ol class="fixlist">' +
       '<li><span><b>Privates Repository anlegen:</b> auf <a class="term" href="https://github.com/new" target="_blank" rel="noopener">github.com/new</a> den Namen <code>cookinary-daten</code> eintragen, <b>Private</b> wählen, „Create repository“.</span></li>' +
       '<li><span><b>Token erstellen:</b> auf <a class="term" href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com/settings/personal-access-tokens/new</a> einen Namen wie „Cookinary“ vergeben und die längste Laufzeit wählen. Bei „Repository access“ <b>Only select repositories</b> → <code>cookinary-daten</code>. Bei „Permissions“ → „Repository permissions“ <b>Contents: Read and write</b>. Dann „Generate token“ und den Token kopieren.</span></li>' +
       '<li><span><b>Hier eintragen:</b> Benutzername, Repository und Token – auf dem PC und auf dem Handy. Fertig.</span></li></ol>' +
       '<p class="sidenote">Der Token darf nur dieses eine Repository lesen und schreiben, sonst nichts. Läuft er ab, erstellst du einfach einen neuen.</p></div></div>';
+    if (!on) fillSaved();
+  }
+  // Im Passwort-Manager gespeicherten Token automatisch einfüllen (Chrome, Edge, Android)
+  async function fillSaved() {
+    if (!window.PasswordCredential || !navigator.credentials) return;
+    try {
+      const cr = await navigator.credentials.get({ password: true, mediation: 'optional' });
+      const f = document.getElementById('syncform');
+      if (!cr || !cr.password || !f) return;
+      if (cr.id) f.owner.value = cr.id;
+      f.token.value = cr.password;
+      toast('Gespeicherten Token eingefüllt – jetzt auf „Verbinden“ tippen', 'key');
+    } catch (e) { }
+  }
+  // Nach erfolgreichem Verbinden dem Browser anbieten, den Token zu speichern
+  function offerSave(owner, tok) {
+    if (!tok || !window.PasswordCredential || !navigator.credentials) return;
+    try { navigator.credentials.store(new PasswordCredential({ id: owner, password: tok, name: 'Cookinary – GitHub-Token' })).catch(() => { }); } catch (e) { }
   }
   window.pageSync = function (app) { appEl = app; renderPage(); };
   document.addEventListener('submit', async e => {
@@ -286,10 +304,11 @@
       if (!info.private) toast('Achtung: Dieses Repository ist öffentlich! Besser auf „Private“ stellen.', 'info');
     } catch (err) { setMeta({ error: err.message }); renderPage(); toast(err.message, 'info'); return; }
     const ok = await sync({ loud: true });
-    if (ok) toast('Verbunden – deine Daten sind jetzt synchron', 'check');
+    if (ok) { toast('Verbunden – deine Daten sind jetzt synchron', 'check'); offerSave(owner, tok); }
   }, true);
   document.addEventListener('click', e => {
     const el = e.target.closest('[data-sync]'); if (!el) return;
+    if (el.dataset.sync === 'savepw') offerSave(cfg().owner, token());
     if (el.dataset.sync === 'now') sync({ loud: true }).then(ok => ok && toast('Synchronisiert', 'check'));
     if (el.dataset.sync === 'off' && confirm('Synchronisierung auf diesem Gerät beenden? Deine Daten bleiben hier und auf GitHub erhalten.')) {
       localStorage.removeItem('ck_key_github'); raw.set('syncmeta', { sha: null, remoteUpdated: 0, localUpdated: 0, dirty: false, lastSync: 0, error: '' });
