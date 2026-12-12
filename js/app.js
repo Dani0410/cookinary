@@ -398,7 +398,7 @@
         return '<div class="ing' + (off.includes(k) ? ' off' : '') + '" data-act="ing" data-id="' + esc(r.id) + '" data-k="' + k + '"><span>' + esc(it.n) + (it.note ? '<small>' + esc(it.note) + '</small>' : '') + '</span><span class="q" data-q="' + (it.q == null ? '' : it.q) + '" data-u="' + esc(it.u) + '"' + (it.q == null ? '' : ' title="Tippen, um die Menge zu ändern"') + '>' + esc(fmtQ(it.q == null ? null : it.q * f, it.u)) + ' ' + esc(it.u) + '</span>' +
           (it.q != null && pantry.open ? '<span class="have"><input data-k="' + k + '" inputmode="decimal" autocomplete="off" placeholder="hab ich" aria-label="Wie viel ' + esc(it.n) + ' hast du?" value="' + esc(h ? h.raw : '') + '"><em>' + esc(it.u) + '</em><b class="hst"></b></span>' : '') + '</div>';
       }).join('') + '</div>').join('') + '</div></div>');
-    s += '<div><h2 style="margin-bottom:22px">Zubereitung</h2><div class="steps">' + r.steps.map((st, i) =>
+    s += '<div><div class="stephead"><h2>Zubereitung</h2>' + (window.CKVOICE ? CKVOICE.readBtn() : '') + '</div><div class="steps">' + r.steps.map((st, i) =>
       '<div class="stepitem reveal" style="--i:' + i + '"><span class="num">' + (i + 1) + '</span><div><h3>' + esc(st.t) + '</h3><p>' + stepText(st.d) + '</p>' +
       (st.min ? '<button class="btn small tbtn" style="margin-top:10px" data-act="timer" data-min="' + st.min + '" data-label="' + esc(r.title + ': ' + st.t) + '">' + ic('timer') + st.min + ' Min Timer</button>' : '') + '</div></div>').join('') + '</div>';
     if (r.tips && r.tips.length) s += '<div class="sec" style="margin-top:20px"><h2>Tipps</h2></div><div class="cards3">' + r.tips.map((t, i) => '<div class="box reveal" style="--i:' + i + '"><div class="day">' + ic('bulb') + 'Tipp</div><h3>' + esc(t.h) + '</h3><p class="swap">' + esc(t.p) + '</p></div>').join('') + '</div>';
@@ -700,13 +700,13 @@
       app.innerHTML = '<div class="donewrap"><div><div class="check"><svg viewBox="0 0 132 132"><circle cx="66" cy="66" r="60"/><path d="M42 68l16 16 32-34"/></svg>' +
         cols.map((c, i) => '<i style="--c:' + c + ';--r:' + (i * 45) + 'deg"></i>').join('') + '</div><h1>Guten Appetit!</h1><p class="lead" style="margin:0 auto 22px">' + esc(r.title) + ' ist fertig.</p>' + (window.CKVORRAT ? CKVORRAT.usedBox(r) : '') + (window.CKX ? CKX.cookDoneBox(r) : '') +
         '<div class="btns" style="justify-content:center"><a class="btn main" href="#/r/' + encodeURIComponent(r.id) + '">Zurück zum Rezept</a><button class="btn" data-act="cookgo" data-i="0">Noch einmal</button></div></div></div>';
-      cook.i = n; return;
+      cook.i = n; if (window.CKVOICE) CKVOICE.cookStep(true); return;
     }
     const st = r.steps[cook.i], min = stepMin(st), now = stepIngs(r, st), next = r.steps[cook.i + 1];
     const qty = it => esc(fmtQ(it.q == null ? null : it.q * f, it.u)) + ' ' + esc(it.u);
     const nowList = now.map(k => { const [gi, ii] = k.split('-').map(Number); return r.groups[gi].items[ii]; });
     app.innerHTML = '<div class="cookhead"><a class="btn small" href="#/r/' + encodeURIComponent(r.id) + '">' + ic('x') + 'Beenden</a><b>' + esc(r.title) + '</b>' +
-      '<span class="wakeind' + (wake ? ' on' : '') + '" id="wakeind" title="Das Display bleibt an, solange der Kochmodus offen ist">' + ic('sun') + '<span>Display bleibt an</span></span></div>' +
+      (window.CKVOICE ? CKVOICE.cookBtn() : '') + '<span class="wakeind' + (wake ? ' on' : '') + '" id="wakeind" title="Das Display bleibt an, solange der Kochmodus offen ist">' + ic('sun') + '<span>Display bleibt an</span></span></div>' +
       '<div class="cookprog"><i style="--from:' + (cook.i / n * 100) + '%;--to:' + ((cook.i + 1) / n * 100) + '%"></i></div>' +
       '<div class="cookdots" role="tablist" aria-label="Schritte">' + r.steps.map((x, i) => '<button class="' + (i === cook.i ? 'on' : i < cook.i ? 'past' : '') + '" data-act="cookgo" data-i="' + i + '" title="' + esc(x.t) + '" aria-label="Schritt ' + (i + 1) + '">' + (i + 1) + '</button>').join('') + '</div>' +
       '<div class="cookcols"><div class="cookstep" style="--dir:' + cook.dir + '"><span class="eyebrow">Schritt ' + (cook.i + 1) + ' von ' + n + '</span><h1>' + esc(st.t) + '</h1><p class="cooktext">' + stepText(st.d) + '</p>' +
@@ -718,6 +718,7 @@
       '<div class="cookbar"><button class="btn" data-act="cookgo" data-i="' + (cook.i - 1) + '"' + (cook.i ? '' : ' disabled') + '>' + ic('left') + 'Zurück</button><span>' + (cook.i + 1) + ' / ' + n + '<small>Wischen geht auch</small></span>' +
       '<button class="btn main" data-act="cookgo" data-i="' + (cook.i + 1) + '">' + (cook.i === n - 1 ? 'Fertig' : 'Weiter') + ic(cook.i === n - 1 ? 'check' : 'right') + '</button></div>';
     if (window.matchMedia('(max-width: 900px)').matches) { const d = $('.cookings'); if (d) d.open = false; }
+    if (window.CKVOICE) CKVOICE.cookStep();
   }
   function cookGo(i) {
     const r = getR(cook.id); if (!r) return;

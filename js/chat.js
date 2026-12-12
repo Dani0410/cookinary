@@ -191,11 +191,11 @@
     app.innerHTML = '<span class="eyebrow">KI-Küche</span><h1>Rezepte erstellen</h1><p class="lead">Dein Koch-Assistent: Rezepte verbessern, vegetarisch machen, für mehr Personen umbauen oder ganz neu erfinden.</p>' +
       '<div class="chatwrap"><section class="chatmain"><div class="chatlog" id="chatlog"></div>' +
       '<form class="chatform" id="chatform"><div class="chatctxrow">' + ic('book') + '<select id="chatctx" aria-label="Rezept mitschicken"><option value="">Kein Rezept mitschicken</option>' +
-      rs.map(r => '<option value="' + esc(r.id) + '"' + (r.id === ctxId ? ' selected' : '') + '>Bezug: ' + esc(r.title) + '</option>').join('') + '</select></div>' +
-      '<div class="chatinrow"><textarea id="chatin" rows="2" placeholder="Schreib deine Idee oder Frage … (Enter = senden, Umschalt+Enter = neue Zeile)"></textarea><button class="btn main" type="submit" aria-label="Senden">' + ic('send') + '</button></div></form></section>' +
+      rs.map(r => '<option value="' + esc(r.id) + '"' + (r.id === ctxId ? ' selected' : '') + '>Bezug: ' + esc(r.title) + '</option>').join('') + '</select>' + (window.CKVOICE ? CKVOICE.chatHead() : '') + '</div>' +
+      '<div class="chatinrow"><textarea id="chatin" rows="2" placeholder="Schreib deine Idee oder Frage … (Enter = senden, Umschalt+Enter = neue Zeile)"></textarea>' + (window.CKVOICE ? CKVOICE.chatBtns('chatin') : '') + '<button class="btn main" type="submit" aria-label="Senden">' + ic('send') + '</button></div></form></section>' +
       '<aside class="lpanel chatside" id="chatside"></aside></div>';
     if (ctxId) $('#chatin').value = 'Wie kann ich dieses Rezept verbessern?';
-    renderSide(); renderLog();
+    renderSide(); renderLog(); if (window.CKVOICE) CKVOICE.markChat();
     $('#chatctx').addEventListener('change', e => { ctxId = e.target.value; });
     $('#chatin').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(e.target.value); } });
     $('#chatform').addEventListener('submit', e => { e.preventDefault(); send($('#chatin').value); });
@@ -326,9 +326,9 @@
     rc.id = id;
     const c = cfg();
     openOverlay('<div class="rchat" id="rchat" role="dialog" aria-label="KI-Chat zum Rezept"><div class="rchead"><span class="rprev-emo">' + esc(r.emoji || '🍽️') + '</span><div><span class="eyebrow">KI-Koch · ' + esc(PROVIDERS[c.provider].name) + '</span><h2>' + esc(r.title) + '</h2></div>' +
-      '<button class="iconbtn flat" data-rc="clear" aria-label="Chat leeren" title="Chat leeren">' + ic('trash') + '</button><button class="iconbtn flat" data-act="close" aria-label="Schließen">' + ic('x') + '</button></div>' +
-      '<div class="chatlog" id="rclog"></div><form class="chatform" id="rcform"><div class="chatinrow"><textarea id="rcin" rows="2" placeholder="Was soll besser werden? (Enter = senden)"></textarea><button class="btn main" type="submit" aria-label="Senden">' + ic('send') + '</button></div></form></div>');
-    rcRender();
+      (window.CKVOICE && CKVOICE.canSpeak ? '<button class="iconbtn flat voiceic" data-v="autoread" aria-label="Antworten vorlesen">' + ic('volume') + '</button>' : '') + '<button class="iconbtn flat" data-rc="clear" aria-label="Chat leeren" title="Chat leeren">' + ic('trash') + '</button><button class="iconbtn flat" data-act="close" aria-label="Schließen">' + ic('x') + '</button></div>' +
+      '<div class="chatlog" id="rclog"></div><form class="chatform" id="rcform"><div class="chatinrow"><textarea id="rcin" rows="2" placeholder="Was soll besser werden? (Enter = senden)"></textarea>' + (window.CKVOICE ? CKVOICE.chatBtns('rcin') : '') + '<button class="btn main" type="submit" aria-label="Senden">' + ic('send') + '</button></div></form></div>');
+    rcRender(); if (window.CKVOICE) CKVOICE.markChat();
     const inp = $('#rcin'); if (inp && matchMedia('(min-width: 700px)').matches) inp.focus();
   }
   async function rcSend(text) {

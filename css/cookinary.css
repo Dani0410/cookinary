@@ -857,3 +857,24 @@
   .ngrid span { font-size: 10.5px; }
   .smon button { padding: 6px 8px; font-size: 13px; }
 }
+
+/* ---------- Sprache: Vorlesen und Sprechen ---------- */
+.stephead { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 22px; flex-wrap: wrap; }
+.stephead h2 { margin: 0; }
+.voicebtn.on, .voicebtn.auto { background: linear-gradient(135deg, var(--accent), #3b82f6); color: #fff; border-color: transparent; }
+.voicebtn.on svg { animation: vpulse 1.1s ease-in-out infinite; }
+@keyframes vpulse { 50% { transform: scale(1.18); } }
+.cookhead .voicebtn { margin-left: auto; }
+.cookhead .voicebtn + .wakeind { margin-left: 8px; }
+.chatinrow .micbtn { flex: none; }
+.micbtn.on { background: #ef4444; color: #fff; border-color: transparent; box-shadow: 0 0 0 0 rgba(239, 68, 68, .5); animation: micring 1.4s infinite; }
+@keyframes micring { 70% { box-shadow: 0 0 0 12px rgba(239, 68, 68, 0); } 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); } }
+.sayb { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; margin-top: 8px; border-radius: 50%; border: 1px solid var(--line); background: transparent; color: var(--muted); cursor: pointer; }
+.sayb svg { width: 16px; height: 16px; }
+.sayb.on { background: var(--accent); color: #fff; border-color: transparent; }
+.sayb.on svg { animation: vpulse 1.1s ease-in-out infinite; }
+.voicetog { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; flex: none; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; }
+.voicetog svg { width: 16px; height: 16px; }
+.voicetog.on, .voiceic.on { background: var(--accent); color: #fff; border-color: transparent; }
+@media (max-width: 900px) { .voicetog span { display: none; } .voicetog { padding: 7px; } .cookhead .voicebtn span { display: none; } }
+.chatform { grid-template-columns: minmax(0, 1fr); }
