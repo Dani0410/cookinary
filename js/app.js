@@ -1321,6 +1321,22 @@
     new MutationObserver(() => { if (!hq) hq = requestAnimationFrame(fill); }).observe(document.body, { childList: true, subtree: true });
     setTimeout(fill, 0);
   }
+  // Neue Version online? Dann einmal frisch laden (GitHub Pages hält index.html bis zu 10 Min. im Cache)
+  {
+    const mine = ((document.querySelector('script[src*="js/app.js"]') || {}).src || '').match(/[?&]v=(\w+)/);
+    const busy = () => { const a = document.activeElement; return (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) || /^#\/(neu|bearbeiten|koch)/.test(location.hash) || !$('#overlay').hidden || !!document.querySelector('.ckask'); };
+    const check = () => {
+      if (!mine || !navigator.onLine) return;
+      fetch(location.pathname, { cache: 'reload' }).then(r => r.text()).then(t => {
+        const nv = (t.match(/js\/app\.js\?v=(\w+)/) || [])[1];
+        if (!nv || nv === mine[1] || sessionStorage.getItem('ck_upd') === nv) return;
+        if (busy()) return toast('Neue Cookinary-Version da – wird beim nächsten Öffnen geladen', 'sync');
+        sessionStorage.setItem('ck_upd', nv); location.reload();
+      }).catch(() => { });
+    };
+    setTimeout(check, 2000);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
+  }
   window.CK = { ask, pic, $, $$, esc, store, ic, mini, card, ingKey, ingParts, allRecipes, getR, saveUserRecipe, normalizeRecipe, toast, onLeave, ingLine, fmtQ, fmtTime, iso, openOverlay, closeOverlay, addToShop, planAdd, refresh: () => rerender(), renderShell: () => renderShell() };
   document.addEventListener('DOMContentLoaded', route);
   if (document.readyState !== 'loading') setTimeout(route, 0);
