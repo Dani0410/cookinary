@@ -220,7 +220,7 @@
         '<a href="#/' + h + '" class="' + (route === h || (h === 'rezepte' && route === 'r') || (h === 'grundlagen' && route === 'technik') ? 'on' : '') + '">' + ic(i) + l + '</a>').join('') + '</nav>').join('') +
       '<div class="sidefoot"><a class="btn main small" href="#/neu">' + ic('plus') + 'Rezept hinzufügen</a>' + themeSeg() +
       '<a class="syncrow' + (route === 'sync' ? ' on' : '') + '" href="#/sync">' + ic('sync') + '<span>Synchronisieren</span><i class="syncdot ' + (window.CKSYNC ? CKSYNC.state() : '') + '"></i></a>' +
-      '<div class="footrow"><span>' + n + ' Rezepte</span><span><a href="#" data-act="export" title="Alle Daten als Datei sichern">Sichern</a> · <a href="#" data-act="import" title="Gesicherte Datei laden">Laden</a></span></div></div></div>';
+      '<div class="footrow"><span>' + n + ' Rezepte</span><span><a href="#" data-act="export" title="Alle Daten als Datei sichern">Sichern</a> · <a href="#" data-act="import" title="Gesicherte Datei laden">Laden</a> · <a href="#" data-act="importrec" title="Rezepte aus einer Datei zu deinen hinzufügen">Import</a></span></div></div></div>';
     $('#topbar').innerHTML = '<a class="brand" href="#/">' + LOGO + 'Cookinary</a><button class="searchbtn" data-act="search">' + ic('search') + '<span>Rezepte, Techniken …</span></button>' +
       '<a class="iconbtn syncbtn" href="#/sync" aria-label="Synchronisieren">' + ic('sync') + '<i class="syncdot ' + (window.CKSYNC ? CKSYNC.state() : '') + '"></i></a>' +
       '<button class="iconbtn" data-act="cycletheme" aria-label="Darstellung wechseln">' + ic({ auto: 'auto', light: 'sun', dark: 'moon' }[store.get('theme', 'auto')]) + '</button>';
@@ -340,7 +340,7 @@
     }
     list.sort(listState.sort === 'zeit' ? (a, b) => a.time - b.time : listState.sort === 'az' ? (a, b) => a.title.localeCompare(b.title, 'de') : (a, b) => (b.created || 0) - (a.created || 0));
     app.innerHTML = '<span class="eyebrow">Kochbuch</span><h1>Rezepte</h1><p class="lead">Alle deine Rezepte an einem Ort. Filtere nach Kategorie, suche nach Zutaten oder markiere Favoriten.</p>' +
-      '<div class="addrow"><input id="lq" type="search" placeholder="Nach Rezept oder Zutat suchen …" value="' + esc(listState.q) + '"><a class="btn main" href="#/neu">' + ic('plus') + 'Neu</a></div>' +
+      '<div class="addrow"><input id="lq" type="search" placeholder="Nach Rezept oder Zutat suchen …" value="' + esc(listState.q) + '"><button class="btn" data-act="importrec" title="Rezepte aus einer Datei hinzufügen">' + ic('upload') + 'Import</button><a class="btn main" href="#/neu">' + ic('plus') + 'Neu</a></div>' +
       '<div class="chips">' + kinds.concat(tags.filter(t => !kinds.includes(t))).map(k => '<button class="chip' + (listState.kind === k ? ' on' : '') + '" data-act="kind" data-v="' + esc(k) + '">' + esc(k) + '</button>').join('') + '</div>' +
       '<div class="listbar"><p class="count">' + list.length + ' ' + (list.length === 1 ? 'Rezept' : 'Rezepte') + '</p><div class="seg small">' + [['neu', 'Neueste'], ['zeit', 'Schnellste'], ['az', 'A–Z']].map(([v, l]) => '<button data-act="sort" data-v="' + v + '" class="' + (listState.sort === v ? 'on' : '') + '">' + l + '</button>').join('') + '</div></div>' +
       (list.length ? '<div class="grid">' + list.map((r, i) => card(r, i)).join('') + '</div>' : emptyBox(listState.kind === 'Favoriten' ? 'Noch keine Favoriten. Tippe auf das Herz bei einem Rezept.' : 'Keine Rezepte gefunden.', '<a class="btn main" href="#/neu">' + ic('plus') + 'Rezept hinzufügen</a><a class="btn" href="#/erstellen">' + ic('sparkles') + 'Mit KI erstellen</a>'));
@@ -1070,6 +1070,30 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     toast('Sicherung heruntergeladen', 'download');
   }
+  // Rezepte aus einer Datei hinzufügen (z. B. aus einem Kochbuch umgewandelt) – Bestehendes bleibt
+  function importRecipes() {
+    const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'application/json,.json';
+    inp.onchange = () => {
+      const f = inp.files[0]; if (!f) return;
+      f.text().then(t => {
+        const j = JSON.parse(t);
+        const list = (Array.isArray(j) ? j : j && (j.recipes || (j.app === 'cookinary' && j.data && j.data.ck_user && JSON.parse(j.data.ck_user)))) || [];
+        const recs = list.filter(x => x && x.title).map(x => normalizeRecipe(Object.assign({}, x, { example: false })));
+        if (!recs.length) throw new Error();
+        const have = new Set(allRecipes().map(r => r.id).concat(store.get('user', []).map(r => r.id)));
+        const fresh = recs.filter(r => !have.has(r.id)), dupe = recs.length - fresh.length;
+        if (!fresh.length) return toast('Alle ' + recs.length + ' Rezepte sind schon da', 'info');
+        if (!confirm(fresh.length + ' Rezept' + (fresh.length === 1 ? '' : 'e') + ' hinzufügen?' + (dupe ? '\n' + dupe + ' gibt es schon – die bleiben, wie sie sind.' : '') + '\nDeine bisherigen Rezepte bleiben erhalten.')) return;
+        const user = store.get('user', []), base = Date.now();
+        fresh.forEach((r, i) => { r.created = base + i; r.updated = base + i; user.push(r); });
+        store.set('user', user);
+        if (window.CKSYNC) CKSYNC.touch();
+        toast(fresh.length + ' Rezepte hinzugefügt', 'check');
+        location.hash = '#/rezepte'; rerender();
+      }).catch(() => toast('In dieser Datei wurden keine Rezepte gefunden', 'info'));
+    };
+    inp.click();
+  }
   function importData() {
     const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'application/json,.json';
     inp.onchange = () => {
@@ -1182,7 +1206,8 @@
       taste() { learn.taste = +el.dataset.i; $$('.seg-g').forEach((g, i) => g.classList.toggle('on', i === learn.taste)); $('#wt').textContent = TASTES[learn.taste].id; $('#tastebox').innerHTML = tasteBox(); },
       cut() { learn.cut = +el.dataset.i; $$('.cuttab').forEach((b, i) => b.classList.toggle('on', i === learn.cut)); $('#cutbox').innerHTML = cutBox(); },
       export() { e.preventDefault(); exportData(); },
-      import() { e.preventDefault(); importData(); }
+      import() { e.preventDefault(); importData(); },
+      importrec() { e.preventDefault(); importRecipes(); }
     };
     if (A[act]) A[act]();
   });
