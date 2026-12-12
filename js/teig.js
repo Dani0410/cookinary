@@ -12,9 +12,10 @@
   const METHODS = {
     biga: { name: 'Biga', pf: 100, ph: 46, pre: 'Biga', main: 'Hauptteig' },
     poolish: { name: 'Poolish', pf: 30, ph: 100, pre: 'Poolish', main: 'Hauptteig' },
-    direkt: { name: 'Direkt', pf: 0, ph: 0, pre: '', main: 'Teig' }
+    direkt: { name: 'Direkt', pf: 0, ph: 0, pre: '', main: 'Teig' },
+    sauer: { name: 'Sauerteig', pf: 40, ph: 100, pre: 'Sauerteig (Vorstufe)', main: 'Hauptteig' }
   };
-  const CALC0 = { mode: 'mehl', flour: 1000, n: 6, w: 270, hyd: 63, salt: 2.5, yeast: 0.1, ytype: 'trocken', method: 'biga', pf: 100, ph: 46, yp: 100, liq: 'Wasser', extras: [] };
+  const CALC0 = { mode: 'mehl', flour: 1000, n: 6, w: 270, hyd: 63, salt: 2.5, yeast: 0.1, ytype: 'trocken', method: 'biga', pf: 100, ph: 46, yp: 100, liq: 'Wasser', extras: [], ag: 10 };
 
   /* ---------- Start-Ordner ---------- */
   const SEED = [
@@ -138,7 +139,7 @@
       recipes: ['banhmi']
     },
     {
-      id: 'sauerteig', name: 'Sauerteig', emoji: '🫙', unit: 'Laib', c1: '#a16207', c2: '#f59e0b',
+      id: 'sauerteig', name: 'Weizen-Sauerteigbrot', emoji: '🫙', unit: 'Laib', c1: '#a16207', c2: '#f59e0b',
       desc: 'Brot nur mit Anstellgut, ohne Hefe – lange, kalte Gare über Nacht. Ein Laib aus 500 g Mehl, 72 % Hydratation.',
       calc: Object.assign({}, CALC0, { method: 'direkt', pf: 0, ph: 0, flour: 500, n: 1, w: 970, hyd: 72, salt: 2, yeast: 0, extras: [{ n: 'Anstellgut (aktiv)', p: 20 }] }),
       calcNote: 'Das Anstellgut (Starter mit 100 % Hydratation) steht unter „Weitere Zutaten“. Für mehr Säure mehr Anstellgut oder einen Teil Roggenmehl nehmen.',
@@ -154,15 +155,67 @@
         { h: 0, t: 'Backen', d: 'Direkt aus dem Kühlschrank stürzen, einschneiden, 20 Min. mit Deckel (oder mit Dampf) backen, dann bei 230 °C noch 20–25 Min. ohne Deckel, bis die Kruste dunkel ist. Mindestens 1 Std. auskühlen lassen.' }
       ],
       know: [
-        { h: 'Starter ansetzen', p: 'Je 50 g Vollkornmehl (Roggen geht am leichtesten) und lauwarmes Wasser verrühren, locker zudecken. Jeden Tag die Hälfte wegnehmen und wieder mit 50 g Mehl und 50 g Wasser füttern. Nach 7–10 Tagen verdoppelt er sich zuverlässig in wenigen Stunden – dann ist er backbereit.' },
+        { h: 'Starter ansetzen', p: 'Je 50 g Vollkornmehl (Roggen geht am leichtesten) und lauwarmes Wasser verrühren, locker zudecken und täglich füttern. Nach 7–10 Tagen ist er backbereit. Die genaue Anleitung Tag für Tag steht im Ordner „Sauerteig-Starter“.' },
         { h: 'Pflege', p: 'Im Kühlschrank reicht einmal pro Woche füttern. Vor dem Backen ein- bis zweimal bei Raumtemperatur auffrischen, damit er richtig aktiv ist. Flüssigkeit oben („Hooch“) zeigt Hunger – abgießen und füttern.' },
         { h: 'Reif oder nicht?', p: 'Ein reifer Starter hat sich mindestens verdoppelt, ist gewölbt, voller Blasen und riecht angenehm säuerlich-joghurtig. Ein Teelöffel davon schwimmt im Wasser.' },
         { h: 'Säure steuern', p: 'Wärmer (26–28 °C) und weicher geführt wird das Brot milder, kühler und fester geführt kräftiger und säuerlicher. Mehr Roggen bringt ebenfalls mehr Säure.' },
         { h: 'Stockgare richtig lesen', p: 'Nicht nach Uhr, sondern nach Teig gehen: etwa +50 % Volumen, gewölbte Oberfläche, Blasen am Rand, der Teig wackelt beim Rütteln. Zu kurz ergibt eine dichte Krume mit großen Löchern oben, zu lang ein flaches Brot.' },
         { h: 'Hohe Hydratation', p: 'Anfangen mit 68–72 %. Erst wenn das Formen sicher klappt, schrittweise mehr Wasser – mit nassen Händen arbeiten statt mit Mehl.' },
-        { h: 'Einschneiden', p: 'Mit einer Rasierklinge oder einem sehr scharfen Messer in einem flachen Winkel (etwa 30°) zügig einen tiefen Schnitt setzen – so bildet sich das „Ohr“.' }
+        { h: 'Einschneiden', p: 'Mit einer Rasierklinge oder einem sehr scharfen Messer in einem flachen Winkel (etwa 30°) zügig einen tiefen Schnitt setzen – so bildet sich das „Ohr“.' },
+        { h: 'Teigtemperatur bestimmt die Gare', p: 'Wie weit der Teig in der Stockgare wachsen soll, hängt von seiner Temperatur ab: Bei rund 27 °C reichen etwa +30 %, bei 24 °C etwa +50 %, bei kühlen 21 °C eher +75–100 %. Ein Einstichthermometer im Teig hilft mehr als jede Zeitangabe.' },
+        { h: 'Messglas-Trick', p: 'Nach dem Mischen ein kleines Stück Teig in ein gerades Glas drücken und den Stand markieren. So siehst du genau, um wie viel Prozent der Teig gewachsen ist. Das Glas darf etwas weiter steigen als vorgegeben, weil es nicht gefaltet wird.' },
+        { h: 'Wassertemperatur ausrechnen', p: 'Für eine Teigtemperatur von etwa 25 °C das Wasser so wählen, dass Mehl-, Raum- und Wassertemperatur zusammen rund 75 ergeben. Bei 20 °C Mehl und 21 °C Raum also Wasser mit etwa 34 °C.' }
       ],
-      proc: { stages: [], now: { title: 'Erster Laib', status: 'geplant', date: '', change: 'Starter ansetzen und nach 7–10 Tagen das erste Brot backen.' } },
+      proc: { stages: [], now: { title: 'Erster Laib', status: 'geplant', date: '', change: 'Starter ansetzen (Ordner „Sauerteig-Starter“) und nach 7–10 Tagen das erste Brot backen.' } },
+      recipes: []
+    },
+    {
+      id: 'starter', name: 'Sauerteig-Starter', emoji: '🧫', unit: 'Glas', c1: '#84cc16', c2: '#ca8a04',
+      desc: 'Das Anstellgut: ansetzen, füttern, pflegen. Der Rechner zeigt, wie viel Mehl und Wasser du zum Auffrischen brauchst.',
+      calc: Object.assign({}, CALC0, { method: 'direkt', pf: 0, ph: 0, flour: 100, n: 1, w: 220, hyd: 100, salt: 0, yeast: 0, extras: [{ n: 'Anstellgut (vom letzten Mal)', p: 20 }] }),
+      calcNote: 'Fütterungsverhältnis Starter : Mehl : Wasser. 20 % = 1:5:5 (reif nach etwa 8–12 Std. – gut über Nacht), 50 % = 1:2:2 (4–6 Std.), 100 % = 1:1:1 (3–4 Std., für den täglichen Rhythmus zu schnell). Je kühler, desto länger.',
+      plan: [
+        { h: 36, t: 'Aus dem Kühlschrank holen', d: 'Etwas Starter nehmen und 1:2:2 füttern, bei Raumtemperatur stehen lassen. Nach langer Kühlschrankpause lieber zweimal auffrischen.' },
+        { h: 26, t: 'Für das Brot füttern', d: 'Jetzt 1:5:5 füttern. Er ist reif, wenn er sich mindestens verdoppelt hat, gewölbt ist und gerade noch nicht einfällt.' },
+        { h: 17, t: 'Höhepunkt – verbacken', d: 'Die benötigte Menge abnehmen. Den Rest mit frischem Mehl und Wasser füttern, 1–2 Std. anspringen lassen und wieder in den Kühlschrank stellen.' }
+      ],
+      know: [
+        { h: 'Ansetzen: Tag 1', p: '50 g Vollkornmehl (Roggen springt am leichtesten an) mit 50 g lauwarmem Wasser verrühren, in ein Schraubglas füllen, Deckel nur auflegen. Am besten bei 24–28 °C, z. B. auf dem Kühlschrank oder im Ofen mit eingeschaltetem Licht.' },
+        { h: 'Tag 2 bis 7', p: 'Täglich zur gleichen Zeit: alles bis auf etwa 50 g wegnehmen und mit je 50 g Mehl und Wasser füttern. Nach 2–3 Tagen schäumt es oft stark und riecht streng – das ist normal und legt sich wieder. Ab etwa Tag 5–7 verdoppelt sich der Starter nach dem Füttern zuverlässig.' },
+        { h: 'Woran du siehst, dass er fertig ist', p: 'Er verdoppelt sich innerhalb von 4–8 Std. nach dem Füttern, ist voller Blasen, gewölbt und riecht säuerlich-fruchtig wie Joghurt. Das erste Brot gelingt meist erst nach 1–2 Wochen richtig gut – der Starter wird mit der Zeit stärker.' },
+        { h: 'Schwimmtest – nur ein Hinweis', p: 'Ein Löffel reifer Starter schwimmt meist im Wasser. Verlässlicher ist aber, auf den Höhepunkt zu achten: verdoppelt, gewölbt, kurz bevor er einfällt. Fällt er schon zusammen, wird er sauer und treibt schwächer.' },
+        { h: 'Pflege im Kühlschrank', p: 'Wer nicht täglich bäckt, lagert ihn im Kühlschrank und füttert etwa einmal pro Woche. Eine bis zwei Wochen ohne Futter verträgt er. Ein bis zwei Tage vor dem Backen herausnehmen und bei Raumtemperatur ein- bis zweimal auffrischen.' },
+        { h: 'Flüssigkeit obendrauf', p: 'Eine graue Flüssigkeit („Hooch“) zeigt, dass er hungrig ist. Abgießen (milder) oder unterrühren (saurer) und füttern – er erholt sich meist schnell.' },
+        { h: 'Wann wegwerfen', p: 'Bei pelzigem Schimmel oder rosa bis orangen Verfärbungen bitte nicht retten, sondern neu ansetzen. Graue Flüssigkeit und eine dunklere Oberfläche sind dagegen harmlos.' },
+        { h: 'Ersatz für den Notfall', p: 'Etwas Starter dünn auf Backpapier streichen, ganz trocknen lassen, zerbröseln und luftdicht aufheben. Mit Mehl und Wasser gefüttert wird daraus in wenigen Tagen wieder ein aktiver Starter.' },
+        { h: 'Roggen oder Weizen?', p: 'Ein Roggenstarter ist besonders robust und aromatisch und eignet sich für Roggen- und Mischbrote. Für helle Weizenbrote einen Teil davon ein paar Mal mit Weizenmehl füttern – so hast du ohne Neustart einen Weizenstarter.' }
+      ],
+      proc: { stages: [], now: { title: 'Starter ansetzen', status: 'geplant', date: '', change: 'Tag 1: 50 g Roggenvollkornmehl + 50 g Wasser.' } },
+      recipes: []
+    },
+    {
+      id: 'roggenbrot', name: 'Roggen-Mischbrot', emoji: '🍞', unit: 'Laib', c1: '#78350f', c2: '#b45309',
+      desc: 'Klassisches Bauernbrot mit 70 % Roggen und 30 % Weizen. Der Roggensauer reift über Nacht, am Backtag nur kurz kneten und gehen lassen.',
+      calc: Object.assign({}, CALC0, { method: 'sauer', pf: 45, ph: 100, ag: 10, flour: 750, n: 1, w: 1390, hyd: 78, salt: 2, yeast: 0, extras: [{ n: 'Brotgewürz (Kümmel, Koriander, Fenchel)', p: 1 }] }),
+      calcNote: 'Der Sauerteig ist aus Roggenmehl (z. B. Roggenmehl Type 960), der Hauptteig aus dem restlichen Roggen- und dem Weizenmehl (z. B. W700). Wer es lockerer mag, gibt 0,3 % Trockenhefe in den Hauptteig.',
+      plan: [
+        { h: 20, t: 'Sauerteig ansetzen', d: 'Roggenmehl, warmes Wasser (etwa 35 °C) und das Anstellgut gut verrühren. Zugedeckt 14–18 Std. bei Raumtemperatur reifen lassen. Vorher etwas Anstellgut für das nächste Mal abnehmen.' },
+        { h: 3.5, t: 'Hauptteig mischen', d: 'Reifen Sauerteig mit dem restlichen Mehl, Wasser, Salz und Brotgewürz 5–8 Min. langsam mischen. Roggenteig wird nicht elastisch wie Weizenteig – er bleibt klebrig, das ist richtig so.' },
+        { h: 3, t: 'Teigruhe', d: '30–45 Min. zugedeckt ruhen lassen.' },
+        { h: 2.3, t: 'Formen', d: 'Mit nassen oder bemehlten Händen rund oder länglich formen und ins gut bemehlte Gärkörbchen legen.' },
+        { h: 2.2, t: 'Stückgare', d: '60–90 Min. warm gehen lassen, bis sich an der Oberfläche feine Risse zeigen. Ofen mit Stein oder Topf auf 250 °C vorheizen.' },
+        { h: 0.9, t: 'Backen', d: 'Stürzen, kräftig bedampfen, 10 Min. bei 250 °C, dann bei 200 °C noch 45–50 Min. Klopft es hohl, ist es fertig.' },
+        { h: 0, t: 'Auskühlen', d: 'Roggenbrot erst am nächsten Tag anschneiden – die Krume braucht Zeit zum Festwerden.' }
+      ],
+      know: [
+        { h: 'Warum Roggen Sauerteig braucht', p: 'Roggen bildet kaum Klebergerüst. Erst die Säure macht den Teig backfähig, bindet das Wasser und verhindert eine klitschige Krume. Ab etwa 30 % Roggen im Mehl ist Sauerteig deshalb fast Pflicht.' },
+        { h: 'Einstufige Führung', p: 'Der Sauerteig wird in einem Schritt angesetzt und reift lange bei gleichbleibender Raumtemperatur. In Bäckereien heißt das bekannteste Verfahren „Detmolder Einstufenführung“ – sie ist einfach und verzeiht ein paar Stunden mehr oder weniger.' },
+        { h: 'Temperatur steuert den Geschmack', p: 'Wärmer (um 28 °C) reift der Sauer schneller und milder, kühler (um 22 °C) langsamer und kräftig-säuerlich. Für den Start sind 24–26 °C ein guter Mittelweg.' },
+        { h: 'Reifer Roggensauer', p: 'Er hat sich gewölbt, ist von Blasen durchzogen, riecht angenehm säuerlich und die Oberfläche zeigt erste Risse. Ist er schon eingefallen und riecht stechend, war es zu lang oder zu warm.' },
+        { h: 'Kneten und Formen', p: 'Roggenteig nur mischen, nicht lange kneten. Statt Mehl nasse Hände und eine nasse Teigkarte verwenden. Die feinen Risse beim Gehen zeigen, dass das Brot bereit für den Ofen ist.' },
+        { h: 'Haltbarkeit', p: 'Ein Roggen-Sauerteigbrot hält sich in Leinen oder einem Brottopf gut eine Woche. Die Säure schützt vor Schimmel und die Krume bleibt lange saftig.' }
+      ],
+      proc: { stages: [], now: { title: 'Erstes Roggenbrot', status: 'geplant', date: '', change: '70 % Roggen, 30 % Weizen, 45 % des Mehls im Sauerteig, 78 % Hydratation.' } },
       recipes: []
     }
   ];
@@ -241,7 +294,8 @@
   /* ---------- Rechnen ---------- */
   function calc(c) {
     const hyd = c.hyd / 100, salt = c.salt / 100, yeast = c.yeast / 100;
-    const f = 1 + hyd + salt + yeast + exSum(c);
+    const isS = c.method === 'sauer', agp = isS ? Math.max(0, num(c.ag, 10)) / 100 : 0, pfr = isS ? Math.min(100, Math.max(0, c.pf)) / 100 : 0;
+    const f = 1 + hyd + salt + yeast + exSum(c) + pfr * agp;
     const flour = c.mode === 'ballen' ? (c.n * c.w) / f : c.flour;
     const total = flour * f;
     const m = METHODS[c.method] || METHODS.biga;
@@ -250,7 +304,8 @@
     const balls = c.mode === 'ballen' ? c.n : Math.floor(total / c.w + 0.03);
     const yAll = flour * yeast, preYeast = c.method === 'direkt' ? 0 : yAll * Math.min(100, Math.max(0, c.yp == null ? 100 : c.yp)) / 100;
     const ex = (c.extras || []).filter(x => x.n && num(x.p, 0) > 0).map(x => Object.assign({}, x, { g: flour * num(x.p, 0) / 100 }));
-    return { m, ex, flour, total, water, salt: flour * salt, yeast: yAll, preYeast, mainYeast: yAll - preYeast, preFlour, preWater, mainFlour: flour - preFlour, mainWater: water - preWater, balls, rest: c.mode === 'ballen' ? 0 : total - balls * c.w };
+    const ag = flour * pfr * agp;
+    return { m, ex, ag, flour, total, water, salt: flour * salt, yeast: yAll, preYeast, mainYeast: yAll - preYeast, preFlour, preWater, mainFlour: flour - preFlour, mainWater: water - preWater, balls, rest: c.mode === 'ballen' ? 0 : total - balls * c.w };
   }
   const g = v => nf(Math.round(v)) + ' g';
   const gy = v => (v < 10 ? nf(Math.round(v * 10) / 10, 1) : nf(Math.round(v))) + ' g';
@@ -263,11 +318,11 @@
     let s = '<div class="tsum"><div><b class="grad-text">' + r.balls + '</b><small>' + esc(unitOf(d)) + ' à ' + nf(c.w) + ' g</small></div><div><b>' + g(r.total) + '</b><small>Teig gesamt' + (r.rest >= 1 ? ' · ' + g(r.rest) + ' Rest' : '') + '</small></div><div><b>' + g(r.flour) + '</b><small>Mehl</small></div></div>';
     if (c.method !== 'direkt') {
       s += '<div class="tgroup"><h4>' + esc(r.m.pre) + '</h4>' + row('Mehl', g(r.preFlour), nf(c.pf) + ' % der Mehlmenge') +
-        row('Wasser', g(r.preWater), (c.method === 'biga' ? 'kalt · ' : '') + nf(c.ph) + ' % Hydratation') + row(yName(c), gy(r.preYeast), r.mainYeast < 0.05 ? 'die ganze Hefe' : nf(c.yp) + ' % der Hefe') + '</div>';
+        row('Wasser', g(r.preWater), (c.method === 'biga' ? 'kalt · ' : '') + nf(c.ph) + ' % Hydratation') + (c.method === 'sauer' ? row('Anstellgut', g(r.ag), nf(num(c.ag, 10)) + ' % vom Sauerteig-Mehl · reif und aktiv') : '') + (r.preYeast >= 0.05 ? row(yName(c), gy(r.preYeast), r.mainYeast < 0.05 ? 'die ganze Hefe' : nf(c.yp) + ' % der Hefe') : '') + '</div>';
     }
     const liq = c.liq || 'Wasser';
     s += '<div class="tgroup"><h4>' + esc(r.m.main) + '</h4>' + (r.mainFlour >= 0.5 ? row(c.method === 'direkt' ? 'Mehl' : 'Restmehl', g(r.mainFlour)) : '') +
-      (r.mainWater >= 0.5 || r.mainWater < 0 ? row(c.method === 'direkt' ? esc(liq) : 'Rest-' + esc(liq.toLowerCase()), g(r.mainWater), c.method === 'biga' ? 'eiskalt' : nf(c.hyd, 1) + ' %') : '') +
+      (r.mainWater >= 0.5 || r.mainWater < 0 ? row(c.method === 'direkt' ? esc(liq) : 'Rest' + esc(liq.toLowerCase()), g(r.mainWater), c.method === 'biga' ? 'eiskalt' : nf(c.hyd, 1) + ' %') : '') +
       (c.method === 'direkt' ? (r.yeast > 0 ? row(yName(c), gy(r.yeast)) : '') : r.mainYeast >= 0.05 ? row(yName(c), gy(r.mainYeast), 'restliche Hefe') : '') + (r.salt > 0 ? row('Salz', g(r.salt), nf(c.salt, 1) + ' %') : '') + '</div>';
     if (r.ex.length) s += '<div class="tgroup"><h4>Weitere Zutaten</h4>' + r.ex.map(x => row(esc(x.n), g(x.g) + (x.pc ? ' <small class="tpc">≈ ' + nf(Math.max(1, Math.round(x.g / x.pc))) + ' Stk</small>' : ''), nf(num(x.p, 0), 1) + ' %')).join('') + '</div>';
     if (d.calcNote) s += '<p class="sidenote">' + esc(d.calcNote) + '</p>';
@@ -280,7 +335,7 @@
   function seg(k, opts, v) {
     return '<div class="seg small">' + opts.map(([val, l]) => '<button type="button" data-tg="set" data-k="' + k + '" data-v="' + val + '" class="' + (v === val ? 'on' : '') + '">' + l + '</button>').join('') + '</div>';
   }
-  const KEYS = ['mode', 'flour', 'n', 'w', 'hyd', 'salt', 'yeast', 'ytype', 'method', 'pf', 'ph', 'yp'];
+  const KEYS = ['mode', 'flour', 'n', 'w', 'hyd', 'salt', 'yeast', 'ytype', 'method', 'pf', 'ph', 'yp', 'ag'];
   const exStr = c => JSON.stringify((c.extras || []).map(x => [x.n || '', String(x.p == null ? '' : x.p)]));
   const sameCalc = (a, b) => KEYS.every(k => String(a[k]) === String(b[k])) && (a.liq || 'Wasser') === (b.liq || 'Wasser') && exStr(a) === exStr(b);
   function tabRechner(d) {
@@ -295,8 +350,8 @@
       '<span class="tp-l">Weitere Zutaten <small>in % vom Mehl</small></span><div class="txlist">' + (c.extras || []).map((x, i) =>
         '<div class="txrow"><input data-tx="n" data-i="' + i + '" value="' + esc(x.n || '') + '" placeholder="z. B. Butter" aria-label="Zutat"><span class="tin"><input type="number" inputmode="decimal" step="0.5" min="0" data-tx="p" data-i="' + i + '" value="' + esc(x.p == null ? '' : x.p) + '" aria-label="Prozent vom Mehl"><em>%</em></span><button type="button" class="x" data-tg="xrm" data-i="' + i + '" aria-label="Entfernen">×</button></div>').join('') +
       '<button type="button" class="btn small" data-tg="xadd">' + ic('plus') + 'Zutat</button></div>' +
-      '<span class="tp-l">Methode</span>' + seg('method', [['biga', 'Biga'], ['poolish', 'Poolish'], ['direkt', 'Direkt']], c.method) +
-      (c.method !== 'direkt' ? '<div class="fgrid tf">' + field('pf', 'Mehl im Vorteig', c.pf, 5, '%') + field('ph', 'Vorteig-Hydratation', c.ph, 1, '%') + field('yp', 'Hefe im Vorteig', c.yp == null ? 100 : c.yp, 5, '%') + '</div>' : '') +
+      '<span class="tp-l">Methode</span>' + seg('method', [['biga', 'Biga'], ['poolish', 'Poolish'], ['sauer', 'Sauerteig'], ['direkt', 'Direkt']], c.method) +
+      (c.method !== 'direkt' ? '<div class="fgrid tf">' + field('pf', 'Mehl im Vorteig', c.pf, 5, '%') + field('ph', 'Vorteig-Hydratation', c.ph, 1, '%') + (c.method === 'sauer' ? field('ag', 'Anstellgut', c.ag == null ? 10 : c.ag, 1, '%') : field('yp', 'Hefe im Vorteig', c.yp == null ? 100 : c.yp, 5, '%')) + '</div>' : '') +
       '<div class="btns tbtns" id="tstd">' + stdButtons(c, std) + '</div></div>' +
       '<div class="lpanel tres"><h3>' + ic('scale') + 'Deine Mengen</h3><div id="tresult">' + resultHtml(d, c) + '</div>' +
       '<div class="btns"><button class="btn main" data-tg="shop">' + ic('cart') + 'Auf die Einkaufsliste</button><button class="btn" data-tg="save-calc">' + ic('camera') + 'Als Versuch notieren</button></div></div></div>';
@@ -679,7 +734,7 @@
       nfield('flour', 'Mehl g', c.flour, 50) + nfield('w', 'Gewicht/Stück g', c.w, 5) + nfield('hyd', 'Hydratation %', c.hyd, 0.5) +
       nfield('salt', 'Salz %', c.salt, 0.1) + nfield('yeast', 'Hefe %', c.yeast, 0.01) +
       '<label class="f">Hefeart<select name="c_ytype"><option value="trocken"' + (c.ytype === 'trocken' ? ' selected' : '') + '>Trockenhefe</option><option value="frisch"' + (c.ytype === 'frisch' ? ' selected' : '') + '>Frischhefe</option></select></label>' +
-      nfield('pf', 'Vorteig-Mehl %', c.pf, 5) + nfield('ph', 'Vorteig-Hydr. %', c.ph, 1) + nfield('yp', 'Hefe im Vorteig %', c.yp == null ? 100 : c.yp, 5) +
+      nfield('pf', 'Vorteig-Mehl %', c.pf, 5) + nfield('ph', 'Vorteig-Hydr. %', c.ph, 1) + nfield('yp', 'Hefe im Vorteig %', c.yp == null ? 100 : c.yp, 5) + nfield('ag', 'Anstellgut % (Sauerteig)', c.ag == null ? 10 : c.ag, 1) +
       '<label class="f wide4">Hinweis zum Rechner<input name="cnote" maxlength="200" value="' + esc(d.calcNote || '') + '" placeholder="z. B. Dazu kommen noch Zucker und Butter"></label></div>' +
       '<span class="tp-l">Zeitplan – Schritte (Stunden vor dem Backen)</span><div id="prows">' + (d.plan || []).slice().sort((a, b) => b.h - a.h).map(prow).join('') + '</div>' +
       '<button type="button" class="btn small" data-tg="addp">' + ic('plus') + 'Schritt</button>' +
@@ -795,7 +850,7 @@
     else if (a === 'newrec' && d) {
       const c = calcCfg(d), r = calc(c), it = (q, u, n, note, cat) => ({ q: Math.round(q * 10) / 10, u, n, note, cat });
       const groups = c.method !== 'direkt'
-        ? [{ name: r.m.pre, items: [it(r.preFlour, 'g', 'Mehl', '', 'brot'), it(r.preWater, 'g', c.liq || 'Wasser', '', c.liq === 'Milch' ? 'milch' : 'vorrat'), it(r.yeast, 'g', yName(c), '', 'brot')] },
+        ? [{ name: r.m.pre, items: [it(r.preFlour, 'g', 'Mehl', '', 'brot'), it(r.preWater, 'g', c.liq || 'Wasser', '', c.liq === 'Milch' ? 'milch' : 'vorrat'), (c.method === 'sauer' ? it(r.ag, 'g', 'Anstellgut', 'reif und aktiv', '') : it(r.yeast, 'g', yName(c), '', 'brot'))] },
           { name: r.m.main, items: (r.mainFlour >= 0.5 ? [it(r.mainFlour, 'g', 'Mehl', '', 'brot')] : []).concat([it(r.mainWater, 'g', c.liq || 'Wasser', '', c.liq === 'Milch' ? 'milch' : 'vorrat'), it(r.salt, 'g', 'Salz', '', 'gewuerz')]) }]
         : [{ name: 'Teig', items: [it(r.flour, 'g', 'Mehl', '', 'brot'), it(r.water, 'g', c.liq || 'Wasser', '', c.liq === 'Milch' ? 'milch' : 'vorrat'), it(r.yeast, 'g', yName(c), '', 'brot'), it(r.salt, 'g', 'Salz', '', 'gewuerz')] }];
       if (r.ex.length) groups.push({ name: 'Weitere Zutaten', items: r.ex.map(x => x.pc ? it(Math.max(1, Math.round(x.g / x.pc)), '', x.n, '', '') : it(x.g, 'g', x.n, '', '')) });
