@@ -62,6 +62,7 @@
       kind: KINDS.includes(x.kind) ? x.kind : 'Hauptgericht', emoji: String(x.emoji || '🍽️').slice(0, 4),
       c1: x.c1 || pal[0], c2: x.c2 || pal[1], desc: String(x.desc || ''),
       img: x.img && /^(img\/[\w.-]+\.(jpe?g|png|webp|gif)|https:\/\/\S+)$/i.test(String(x.img).trim()) ? String(x.img).trim() : undefined,
+      photo: /^p[\w]+\.jpg$/.test(String(x.photo || '')) ? String(x.photo) : undefined,
       time: Math.max(0, Math.round(num(x.time, 30))), serves: Math.max(1, Math.round(num(x.serves, 2))),
       level: ['Leicht', 'Mittel', 'Anspruchsvoll'].includes(x.level) ? x.level : 'Leicht',
       heat: Math.min(4, Math.max(0, Math.round(num(x.heat, 0)))),
@@ -155,12 +156,14 @@
   /* ---------- Bausteine ---------- */
   const favs = () => store.get('favs', []);
   const isFav = id => favs().includes(id);
+  // Bild-Attribut: öffentliches img/… oder privates Foto (IndexedDB / privates Repo)
+  function pic(r) { return r && r.img ? 'src="' + esc(r.img) + '"' : r && r.photo ? 'data-photo="' + esc(r.photo) + '"' : ''; }
   function ph(r, cls) {
-    return '<div class="' + (cls || 'ph') + '" style="--c1:' + esc(r.c1) + ';--c2:' + esc(r.c2) + '">' + (r.img ? '<img src="' + esc(r.img) + '" alt="" loading="lazy">' : '<span class="emo">' + esc(r.emoji || '🍽️') + '</span>') + '</div>';
+    return '<div class="' + (cls || 'ph') + '" style="--c1:' + esc(r.c1) + ';--c2:' + esc(r.c2) + '">' + (pic(r) ? '<img ' + pic(r) + ' alt="" loading="lazy">' : '<span class="emo">' + esc(r.emoji || '🍽️') + '</span>') + '</div>';
   }
   // Kleines Rezeptbild: Foto, sonst Emoji auf Farbverlauf
   function mini(r, cls) {
-    return r.img ? '<img class="mini-img ' + (cls || '') + '" src="' + esc(r.img) + '" alt="" loading="lazy">'
+    return pic(r) ? '<img class="mini-img ' + (cls || '') + '" ' + pic(r) + ' alt="" loading="lazy">'
       : '<span class="mini-emo ' + (cls || '') + '" style="--c1:' + esc(r.c1) + ';--c2:' + esc(r.c2) + '">' + esc(r.emoji) + '</span>';
   }
   function heatm(n, label) {
@@ -289,7 +292,7 @@
     const plan = store.get('plan', {});
     let s = '<h1 class="hello">' + hello + '! <span class="grad-text">Was kochen wir heute?</span></h1>';
     if (heroR.length) {
-      s += '<section class="hero">' + heroR.map((r, i) => '<div class="slide' + (i ? '' : ' on') + '">' + (r.img ? '<img src="' + esc(r.img) + '" alt="">' : '<div class="slide-bg" style="--c1:' + esc(r.c1) + ';--c2:' + esc(r.c2) + '"><span>' + esc(r.emoji) + '</span></div>') +
+      s += '<section class="hero">' + heroR.map((r, i) => '<div class="slide' + (i ? '' : ' on') + '">' + (pic(r) ? '<img ' + pic(r) + ' alt="">' : '<div class="slide-bg" style="--c1:' + esc(r.c1) + ';--c2:' + esc(r.c2) + '"><span>' + esc(r.emoji) + '</span></div>') +
         '<div class="slide-text"><span class="eyebrow">' + esc(r.kind) + ' · ' + fmtTime(r.time) + '</span><h1>' + esc(r.title) + '</h1><p>' + esc(r.desc) + '</p>' +
         '<div class="btns"><a class="btn main" href="#/r/' + encodeURIComponent(r.id) + '">Rezept ansehen</a><a class="btn glass" href="#/koch/' + encodeURIComponent(r.id) + '">' + ic('play') + 'Kochen</a></div></div></div>').join('') +
         (heroR.length > 1 ? '<div class="dots">' + heroR.map((r, i) => '<button class="dot' + (i ? '' : ' on') + '" data-act="slide" data-i="' + i + '" aria-label="Bild ' + (i + 1) + '"></button>').join('') + '</div>' : '') + '</section>';
@@ -356,7 +359,7 @@
     if (pantry.id !== id) resetPantry(id);
     const n = curPortions(id), f = n / r.serves;
     const off = store.get('off_' + id, []);
-    let s = '<section class="banner" style="--c1:' + esc(r.c1) + ';--c2:' + esc(r.c2) + '"><div class="bimg' + (r.img ? ' has-img' : '') + '">' + (r.img ? '<img src="' + esc(r.img) + '" alt="">' : '<span>' + esc(r.emoji) + '</span>') + '</div>' +
+    let s = '<section class="banner" style="--c1:' + esc(r.c1) + ';--c2:' + esc(r.c2) + '"><div class="bimg' + (pic(r) ? ' has-img' : '') + '">' + (pic(r) ? '<img ' + pic(r) + ' alt="">' : '<span>' + esc(r.emoji) + '</span>') + '</div>' +
       '<a class="btn glass small back" href="#/rezepte">' + ic('left') + 'Rezepte</a>' +
       '<div class="banner-text"><span class="eyebrow">' + esc(r.kind) + (r.example ? ' · Beispielrezept' : '') + '</span><h1>' + esc(r.title) + '</h1><p>' + esc(r.desc) + '</p></div></section>';
     s += '<div class="actions"><span class="meta">' + ic('clock') + fmtTime(r.time) + '</span>' +
@@ -795,7 +798,7 @@
         const d = addDays(start, i), k = iso(d), items = plan[k] || [];
         body += '<div class="wday' + (k === today ? ' today' : '') + (k === planSel ? ' sel' : '') + '" data-day="' + k + '" data-act="selday"><div class="whead"><small>' + WD[i] + '</small><b>' + d.getDate() + '</b></div>' +
           items.map((x, j) => {
-            if (x.k === 'r') { const r = getR(x.id); if (!r) return ''; return '<a class="wcard' + (x.done ? ' done' : '') + '" draggable="true" data-drag="' + k + '|' + j + '" href="#/r/' + encodeURIComponent(r.id) + '" style="--c1:' + esc(r.c1) + ';--c2:' + esc(r.c2) + '">' + (r.img ? '<img src="' + esc(r.img) + '" alt="" loading="lazy">' : '<em>' + esc(r.emoji) + '</em>') + '<span>' + esc(r.title) + '</span></a>'; }
+            if (x.k === 'r') { const r = getR(x.id); if (!r) return ''; return '<a class="wcard' + (x.done ? ' done' : '') + '" draggable="true" data-drag="' + k + '|' + j + '" href="#/r/' + encodeURIComponent(r.id) + '" style="--c1:' + esc(r.c1) + ';--c2:' + esc(r.c2) + '">' + (pic(r) ? '<img ' + pic(r) + ' alt="" loading="lazy">' : '<em>' + esc(r.emoji) + '</em>') + '<span>' + esc(r.title) + '</span></a>'; }
             return '<div class="wnote' + (x.done ? ' done' : '') + '" draggable="true" data-drag="' + k + '|' + j + '">' + esc(x.t) + '</div>';
           }).join('') + '<button class="wadd" data-act="pick" data-day="' + k + '" aria-label="Gericht hinzufügen">' + ic('plus') + '</button></div>';
       }
@@ -828,7 +831,7 @@
     const draw = () => {
       const w = $('#pickq').value.toLowerCase();
       const list = rs.filter(r => (r.title + ' ' + r.kind + ' ' + (r.tags || []).join(' ')).toLowerCase().includes(w));
-      $('#pickres').innerHTML = list.length ? list.map(r => '<button class="pick" data-act="pickr" data-id="' + esc(r.id) + '" data-day="' + day + '">' + (r.img ? '<span class="pickph"><img src="' + esc(r.img) + '" alt="" loading="lazy"></span>' : '<span class="pickph mini-emo big" style="--c1:' + esc(r.c1) + ';--c2:' + esc(r.c2) + '">' + esc(r.emoji) + '</span>') + '<span><b>' + esc(r.title) + '</b><small>' + fmtTime(r.time) + ' · ' + esc(r.kind) + '</small></span></button>').join('') : '<p class="dpempty">Kein Rezept gefunden.</p>';
+      $('#pickres').innerHTML = list.length ? list.map(r => '<button class="pick" data-act="pickr" data-id="' + esc(r.id) + '" data-day="' + day + '">' + (pic(r) ? '<span class="pickph"><img ' + pic(r) + ' alt="" loading="lazy"></span>' : '<span class="pickph mini-emo big" style="--c1:' + esc(r.c1) + ';--c2:' + esc(r.c2) + '">' + esc(r.emoji) + '</span>') + '<span><b>' + esc(r.title) + '</b><small>' + fmtTime(r.time) + ' · ' + esc(r.kind) + '</small></span></button>').join('') : '<p class="dpempty">Kein Rezept gefunden.</p>';
     };
     $('#pickq').addEventListener('input', draw); draw(); $('#pickq').focus();
   }
@@ -845,9 +848,14 @@
   /* ---------- Grundlagen ---------- */
   let learn = { taste: 0, heat: 1, cut: 0, sfam: '' };
   function pageLearn() {
-    const sections = [['geschmack', 'Geschmack'], ['gewuerze', 'Gewürze'], ['zutaten', 'Zutaten'], ['techniken', 'Techniken'], ['hitze', 'Hitze'], ['schneiden', 'Schneiden'], ['werkzeuge', 'Rechner & Tabellen']];
+    const sections = [['kueche', 'Küchen-Basics'], ['geschmack', 'Geschmack'], ['gewuerze', 'Gewürze'], ['zutaten', 'Zutaten'], ['techniken', 'Techniken'], ['hitze', 'Hitze'], ['schneiden', 'Schneiden'], ['werkzeuge', 'Rechner & Tabellen']];
     let s = '<span class="eyebrow">Lernen</span><h1>Grundlagen</h1><p class="lead">Das Handwerk hinter jedem Rezept: Wie Geschmack funktioniert, welche Technik wofür gut ist und wie du richtig schneidest.</p>' +
       '<div class="chips jump">' + sections.map(([id, n]) => '<button class="chip" data-act="jump" data-v="' + id + '">' + n + '</button>').join('') + '</div>';
+    // Küchen-Basics
+    if (typeof KITCHEN_RULES !== 'undefined') s += '<section id="sec-kueche"><div class="sec"><div><h2>Küchen-Basics</h2><p class="seclead">Ein paar Grundregeln, die jedes Gericht besser machen.</p></div></div>' +
+      '<div class="spbasics">' + KITCHEN_RULES.map((b, i) => '<div class="box reveal" style="--i:' + i + '"><div class="day">' + ic(b.icon) + esc(b.h) + '</div><p class="swap">' + esc(b.p) + '</p></div>').join('') + '</div>' +
+      '<div class="sec sub"><div><h3>Grundausstattung</h3><p class="seclead">Mehr braucht es für fast alle Rezepte nicht – lieber wenige gute Teile als viele mittelmäßige.</p></div></div>' +
+      '<div class="kitgrid">' + KITCHEN_KIT.map((k, i) => '<div class="lpanel reveal" style="--i:' + i + '"><h3>' + esc(k.h) + '</h3><ul class="kitlist">' + k.items.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul></div>').join('') + '</div></section>';
     // Geschmacksrad
     const N = TASTES.length, R = 140, r0 = 62, cx = 150, cy = 150;
     const pt = (a, rad) => [cx + rad * Math.cos(a), cy + rad * Math.sin(a)];
@@ -931,6 +939,7 @@
   function tasteBox() {
     const t = TASTES[learn.taste];
     return '<div class="swapin"><h2 class="tp-name grad-text">' + esc(t.id) + '</h2><p class="tp-text">' + esc(t.text) + '</p><div class="tp-box"><small>Hilft bei</small><p>' + esc(t.helps) + '</p></div>' +
+      (t.src ? '<span class="tp-l">Bringt ' + esc(t.id) + ' ins Essen</span><div class="spchips tpsrc">' + t.src.map(x => '<span>' + esc(x) + '</span>').join('') + '</div>' : '') +
       '<span class="tp-l">Zu viel davon? So rettest du es</span><ol class="fixlist">' + t.fix.map(f => '<li>' + esc(f) + '</li>').join('') + '</ol></div>';
   }
   function gauge() {
@@ -1041,7 +1050,7 @@
       sel = Math.min(sel, Math.max(0, items.length - 1));
       let last = '';
       $('#palres').innerHTML = items.length ? items.map((x, j) => (x.g !== last ? '<div class="pgroup">' + (last = x.g) + '</div>' : '') +
-        '<a class="pres' + (j === sel ? ' sel' : '') + '" href="' + x.h + '" data-act="close">' + (x.r ? (x.r.img ? '<img src="' + esc(x.r.img) + '" alt="" loading="lazy">' : '<span class="pico" style="--c1:' + esc(x.r.c1) + ';--c2:' + esc(x.r.c2) + '">' + esc(x.r.emoji) + '</span>') : '<span class="pico">' + ic(x.i) + '</span>') +
+        '<a class="pres' + (j === sel ? ' sel' : '') + '" href="' + x.h + '" data-act="close">' + (x.r ? (pic(x.r) ? '<img ' + pic(x.r) + ' alt="" loading="lazy">' : '<span class="pico" style="--c1:' + esc(x.r.c1) + ';--c2:' + esc(x.r.c2) + '">' + esc(x.r.emoji) + '</span>') : '<span class="pico">' + ic(x.i) + '</span>') +
         '<span><b>' + esc(x.t) + '</b>' + (x.s ? '<small>' + esc(x.s) + '</small>' : '') + '</span></a>').join('') : '<p class="dpempty">Nichts gefunden.</p>';
     };
     const q = $('#palq');
@@ -1073,24 +1082,50 @@
   // Rezepte aus einer Datei hinzufügen (z. B. aus einem Kochbuch umgewandelt) – Bestehendes bleibt
   function importRecipes() {
     const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'application/json,.json';
-    inp.onchange = () => {
+    inp.onchange = async () => {
       const f = inp.files[0]; if (!f) return;
-      f.text().then(t => {
-        const j = JSON.parse(t);
-        const list = (Array.isArray(j) ? j : j && (j.recipes || (j.app === 'cookinary' && j.data && j.data.ck_user && JSON.parse(j.data.ck_user)))) || [];
-        const recs = list.filter(x => x && x.title).map(x => normalizeRecipe(Object.assign({}, x, { example: false })));
-        if (!recs.length) throw new Error();
-        const have = new Set(allRecipes().map(r => r.id).concat(store.get('user', []).map(r => r.id)));
-        const fresh = recs.filter(r => !have.has(r.id)), dupe = recs.length - fresh.length;
-        if (!fresh.length) return toast('Alle ' + recs.length + ' Rezepte sind schon da', 'info');
-        if (!confirm(fresh.length + ' Rezept' + (fresh.length === 1 ? '' : 'e') + ' hinzufügen?' + (dupe ? '\n' + dupe + ' gibt es schon – die bleiben, wie sie sind.' : '') + '\nDeine bisherigen Rezepte bleiben erhalten.')) return;
-        const user = store.get('user', []), base = Date.now();
-        fresh.forEach((r, i) => { r.created = base + i; r.updated = base + i; user.push(r); });
-        store.set('user', user);
-        if (window.CKSYNC) CKSYNC.touch();
-        toast(fresh.length + ' Rezepte hinzugefügt', 'check');
-        location.hash = '#/rezepte'; rerender();
-      }).catch(() => toast('In dieser Datei wurden keine Rezepte gefunden', 'info'));
+      let raw;
+      try {
+        const j = JSON.parse(await f.text());
+        raw = ((Array.isArray(j) ? j : j && (j.recipes || (j.app === 'cookinary' && j.data && j.data.ck_user && JSON.parse(j.data.ck_user)))) || []).filter(x => x && x.title);
+        if (!raw.length) throw new Error();
+      } catch (e) { return toast('In dieser Datei wurden keine Rezepte gefunden', 'info'); }
+      const recs = raw.map(x => normalizeRecipe(Object.assign({}, x, { example: false, photo: undefined })));
+      const user = store.get('user', []);
+      const have = new Set(allRecipes().map(r => r.id).concat(user.map(r => r.id)));
+      const fresh = recs.filter(r => !have.has(r.id)), dupes = recs.filter(r => have.has(r.id));
+      const upd = dupes.filter(r => user.some(u => u.id === r.id));
+      let doUpd = false;
+      if (fresh.length) {
+        if (!confirm(fresh.length + ' Rezept' + (fresh.length === 1 ? '' : 'e') + ' hinzufügen?' + (dupes.length ? '\n' + dupes.length + ' gibt es schon.' : '') + '\nDeine bisherigen Rezepte bleiben erhalten.')) return;
+        if (upd.length) doUpd = confirm(upd.length + ' Rezept' + (upd.length === 1 ? '' : 'e') + ' aus dieser Datei hast du schon. Mit der neuen Version überschreiben (Text und Foto)?\nAbbrechen = die bestehenden bleiben, wie sie sind.');
+      } else if (upd.length) {
+        doUpd = confirm('Alle ' + upd.length + ' Rezepte sind schon da. Mit der neuen Version aus der Datei überschreiben (Text und Foto)?');
+        if (!doUpd) return;
+      } else return toast('Alle ' + recs.length + ' Rezepte sind schon da', 'info');
+      const take = fresh.concat(doUpd ? upd : []);
+      const phData = r => { const x = raw[recs.indexOf(r)]; return x && /^data:image\//.test(String(x.photoData || '')) ? x.photoData : null; };
+      const withPh = take.filter(phData).length;
+      if (withPh) toast('Importiere ' + take.length + ' Rezepte und ' + withPh + ' Fotos …', 'info');
+      const newIds = [], base = Date.now();
+      for (let i = 0; i < take.length; i++) {
+        const r = take[i], d = phData(r), prev = user.find(u => u.id === r.id);
+        if (d && window.CKPHOTO) {
+          try { const b = await (await fetch(d)).blob(); r.photo = await CKPHOTO.add(b); newIds.push(r.photo); } catch (e) { }
+        }
+        if (prev) {
+          if (prev.photo && r.photo && prev.photo !== r.photo) CKPHOTO.remove(prev.photo);
+          if (!r.photo && prev.photo) r.photo = prev.photo;
+          r.c1 = prev.c1; r.c2 = prev.c2; r.created = prev.created || base + i; r.updated = base + i;
+          user[user.indexOf(prev)] = r;
+        } else { r.created = base + i; r.updated = base + i; user.push(r); }
+      }
+      store.set('user', user);
+      if (window.CKPHOTO && newIds.length) CKPHOTO.commit(newIds);
+      if (window.CKSYNC) CKSYNC.touch();
+      const nUp = take.length - fresh.length;
+      toast((fresh.length ? fresh.length + ' Rezepte hinzugefügt' : '') + (fresh.length && nUp ? ', ' : '') + (nUp ? nUp + ' aktualisiert' : '') + (newIds.length ? ' · ' + newIds.length + ' Fotos' : ''), 'check');
+      location.hash = '#/rezepte'; rerender();
     };
     inp.click();
   }
@@ -1231,7 +1266,7 @@
       const data = readForm(f);
       if (!data.groups.length || !data.steps.length) { toast('Bitte mindestens eine Zutat und einen Schritt eintragen', 'info'); return; }
       const old = f.dataset.id ? getR(f.dataset.id) : null;
-      const r = normalizeRecipe({ ...data, id: old ? old.id : undefined, c1: old && old.c1, c2: old && old.c2, created: old && old.created, swaps: old && old.swaps });
+      const r = normalizeRecipe({ ...data, id: old ? old.id : undefined, c1: old && old.c1, c2: old && old.c2, created: old && old.created, swaps: old && old.swaps, photo: old && old.photo });
       saveUserRecipe(r); toast(data.img && String(data.img).trim() && !r.img ? 'Gespeichert – der Foto-Pfad wurde nicht erkannt (z. B. img/foto.jpg)' : 'Rezept gespeichert', data.img && !r.img ? 'info' : 'check'); location.hash = '#/r/' + encodeURIComponent(r.id);
     }
   });
@@ -1252,7 +1287,14 @@
   });
 
   window.addEventListener('hashchange', route);
-  window.CK = { $, $$, esc, store, ic, mini, card, ingKey, ingParts, allRecipes, getR, saveUserRecipe, normalizeRecipe, toast, onLeave, ingLine, fmtQ, fmtTime, iso, openOverlay, closeOverlay, addToShop, planAdd, refresh: () => rerender(), renderShell: () => renderShell() };
+  // Private Fotos (data-photo) automatisch nachladen, egal wo sie gerendert werden
+  {
+    let hq = 0;
+    const fill = () => { hq = 0; if (!window.CKPHOTO) return; $$('img[data-photo]:not([src]):not([data-pm])').forEach(img => { img.dataset.pm = '1'; CKPHOTO.url(img.dataset.photo).then(u => { if (u) img.src = u; }).catch(() => { }); }); };
+    new MutationObserver(() => { if (!hq) hq = requestAnimationFrame(fill); }).observe(document.body, { childList: true, subtree: true });
+    setTimeout(fill, 0);
+  }
+  window.CK = { pic, $, $$, esc, store, ic, mini, card, ingKey, ingParts, allRecipes, getR, saveUserRecipe, normalizeRecipe, toast, onLeave, ingLine, fmtQ, fmtTime, iso, openOverlay, closeOverlay, addToShop, planAdd, refresh: () => rerender(), renderShell: () => renderShell() };
   document.addEventListener('DOMContentLoaded', route);
   if (document.readyState !== 'loading') setTimeout(route, 0);
 })();

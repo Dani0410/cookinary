@@ -354,7 +354,7 @@
   function rcApply(i) {
     const msgs = rcMsgs(rc.id), m = msgs[i], cur = getR(rc.id), raw = m && extractRecipe(m.text);
     if (!raw || !cur) return;
-    const nr = normalizeRecipe(Object.assign({}, raw, { id: cur.id, c1: cur.c1, c2: cur.c2, created: cur.created, emoji: cur.emoji, img: cur.img }));
+    const nr = normalizeRecipe(Object.assign({}, raw, { id: cur.id, c1: cur.c1, c2: cur.c2, created: cur.created, emoji: cur.emoji, img: cur.img, photo: cur.photo }));
     const full = Object.assign({}, cur, nr); if (!cur.img) delete full.img;
     m.teig = window.CKTEIG && CKTEIG.snapshot ? CKTEIG.snapshot(cur.id, summaryOf(m.text)) : [];
     m.prev = JSON.parse(JSON.stringify(cur));

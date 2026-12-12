@@ -1,12 +1,12 @@
 /* Cookinary – Grundlagen: Geschmack, Techniken, Schnitte, Temperaturen */
 
 const TASTES = [
-  { id: 'salzig', c: '#0ea5e9', text: 'Salz verstärkt alle anderen Aromen und nimmt Bitterkeit die Spitze.', fix: ['Mehr Flüssigkeit oder ungesalzene Zutaten dazugeben', 'Säure (Zitrone, Essig) lenkt vom Salz ab', 'Etwas Sahne oder Joghurt rundet ab'], helps: 'Fade Gerichte, Tomaten, Kartoffeln' },
-  { id: 'sauer', c: '#84cc16', text: 'Säure macht Gerichte frisch und lebendig und schneidet durch Fett.', fix: ['Eine Prise Zucker oder Honig', 'Fett wie Butter oder Sahne', 'Eine Prise Natron in Tomatensaucen'], helps: 'Schwere Schmorgerichte, Fettes, Bohnen' },
-  { id: 'süß', c: '#f59e0b', text: 'Süße gleicht Säure und Schärfe aus und bringt Röstaromen hervor.', fix: ['Säure dazugeben', 'Salz', 'Etwas Bitteres wie Kakao oder Kaffee'], helps: 'Saure Tomaten, scharfe Currys' },
-  { id: 'bitter', c: '#64748b', text: 'Bitter gibt Tiefe, wird aber schnell dominant.', fix: ['Salz unterdrückt Bitterkeit am stärksten', 'Süße', 'Fett'], helps: 'Sehr süße Desserts, Salate' },
-  { id: 'umami', c: '#8b5cf6', text: 'Umami ist der herzhafte, „fleischige“ Geschmack aus Tomatenmark, Parmesan, Pilzen oder Sojasauce.', fix: ['Säure und frische Kräuter heben es auf', 'Mit Flüssigkeit strecken'], helps: 'Gemüsegerichte, Suppen, Saucen' },
-  { id: 'scharf', c: '#ef4444', text: 'Schärfe ist eigentlich ein Schmerzreiz, kein Geschmack. Sie wärmt und regt den Appetit an.', fix: ['Joghurt, Sahne oder Kokosmilch', 'Etwas Süße', 'Mehr von den milden Zutaten'], helps: 'Bohnen, Linsen, Eintöpfe' }
+  { id: 'salzig', src: ['Meersalz & Fleur de Sel', 'Sojasauce, Miso', 'Sardellen, Fischsauce', 'Kapern, Oliven', 'Parmesan, Feta', 'Speck, Schinken'], c: '#0ea5e9', text: 'Salz verstärkt alle anderen Aromen und nimmt Bitterkeit die Spitze.', fix: ['Mehr Flüssigkeit oder ungesalzene Zutaten dazugeben', 'Säure (Zitrone, Essig) lenkt vom Salz ab', 'Etwas Sahne oder Joghurt rundet ab'], helps: 'Fade Gerichte, Tomaten, Kartoffeln' },
+  { id: 'sauer', src: ['Zitrone, Limette', 'Essig (Wein, Apfel, Balsamico)', 'Joghurt, Buttermilch, Sauerrahm', 'Essiggurken, Eingelegtes', 'Sauerkraut, Kimchi', 'Tomaten, Weißwein'], c: '#84cc16', text: 'Säure macht Gerichte frisch und lebendig und schneidet durch Fett.', fix: ['Eine Prise Zucker oder Honig', 'Fett wie Butter oder Sahne', 'Eine Prise Natron in Tomatensaucen'], helps: 'Schwere Schmorgerichte, Fettes, Bohnen' },
+  { id: 'süß', src: ['Zucker, Honig, Ahornsirup', 'Karamellisierte Zwiebeln', 'Karotten, Süßkartoffel, Kürbis', 'Reifes Obst, Trockenfrüchte', 'Ketchup, Marmelade', 'Balsamico-Reduktion'], c: '#f59e0b', text: 'Süße gleicht Säure und Schärfe aus und bringt Röstaromen hervor.', fix: ['Säure dazugeben', 'Salz', 'Etwas Bitteres wie Kakao oder Kaffee'], helps: 'Saure Tomaten, scharfe Currys' },
+  { id: 'bitter', src: ['Zitrusschale', 'Kakao, dunkle Schokolade', 'Kaffee, Bier', 'Radicchio, Chicorée, Rucola', 'Walnüsse', 'Stark Geröstetes'], c: '#64748b', text: 'Bitter gibt Tiefe, wird aber schnell dominant.', fix: ['Salz unterdrückt Bitterkeit am stärksten', 'Süße', 'Fett'], helps: 'Sehr süße Desserts, Salate' },
+  { id: 'umami', src: ['Tomatenmark, getrocknete Tomaten', 'Parmesan, Bergkäse', 'Pilze, v. a. getrocknete', 'Sojasauce, Miso', 'Sardellen, Fischsauce', 'Kräftige Brühe'], c: '#8b5cf6', text: 'Umami ist der herzhafte, „fleischige“ Geschmack aus Tomatenmark, Parmesan, Pilzen oder Sojasauce.', fix: ['Säure und frische Kräuter heben es auf', 'Mit Flüssigkeit strecken'], helps: 'Gemüsegerichte, Suppen, Saucen' },
+  { id: 'scharf', src: ['Frische & getrocknete Chili', 'Pfeffer, Szechuanpfeffer', 'Ingwer', 'Senf, Kren, Wasabi', 'Harissa, Sambal, Gochujang', 'Chiliöl, Sriracha'], c: '#ef4444', text: 'Schärfe ist eigentlich ein Schmerzreiz, kein Geschmack. Sie wärmt und regt den Appetit an.', fix: ['Joghurt, Sahne oder Kokosmilch', 'Etwas Süße', 'Mehr von den milden Zutaten'], helps: 'Bohnen, Linsen, Eintöpfe' }
 ];
 
 const TECHS = [
@@ -204,4 +204,26 @@ const SWAP_SUGGEST = [
   { m: /sellerie/, alts: [{ n: 'Fenchel' }, { n: 'Knollensellerie', note: 'gewürfelt, etwa gleiche Menge' }] },
   { m: /mehl/, alts: [{ n: 'Dinkelmehl Type 630' }, { n: 'Weizenmehl Type 550' }] },
   { m: /brötchen|brioche/, alts: [{ n: 'Laugenbrötchen' }, { n: 'Fladenbrot' }, { n: 'Ciabatta' }] }
+];
+
+/* Küchen-Basics: Grundregeln & Grundausstattung (allgemeines Kochwissen) */
+const KITCHEN_RULES = [
+  { icon: 'list', h: 'Erst alles bereitstellen', p: 'Zutaten abwiegen, schneiden und griffbereit hinstellen, bevor der Herd an ist. Dann bleibt beim Kochen Zeit zum Schmecken statt zum Suchen.' },
+  { icon: 'salt', h: 'In Etappen würzen', p: 'Nicht nur am Ende salzen, sondern in jeder Phase ein wenig – und dazwischen kosten. Aus etwas Höhe gestreut verteilt sich Salz gleichmäßiger.' },
+  { icon: 'drop', h: 'Fad? Erst an Säure denken', p: 'Schmeckt etwas flach, obwohl genug Salz drin ist, fehlt oft Säure: ein Spritzer Zitrone oder Essig weckt alle Aromen auf.' },
+  { icon: 'scale', h: 'Balance halten', p: 'Süßes braucht eine Prise Salz, Saures einen Hauch Süße, Fettes etwas Säure. Erst das Zusammenspiel macht ein Gericht rund.' },
+  { icon: 'pan', h: 'Platz in der Pfanne', p: 'Eine überfüllte Pfanne kühlt ab, das Gargut gibt Wasser ab und dünstet statt zu bräunen. Lieber in Portionen braten.' },
+  { icon: 'flame', h: 'Hitze nutzen, Finger weg', p: 'Für Röstaromen braucht es ordentlich Hitze – und Geduld. Fleisch und Gemüse liegen lassen, bis sie sich von selbst lösen, statt ständig zu wenden.' },
+  { icon: 'pot', h: 'Deckel zu, Ofen zu', p: 'Jedes Öffnen kostet Hitze und verlängert die Garzeit. Kurz nachschauen, dann gleich wieder schließen.' },
+  { icon: 'sparkles', h: 'Braune Butter', p: 'Butter langsam erhitzen, bis sie goldbraun wird und nach Nüssen duftet. Passt zu Gemüse, Pasta, Fisch und Süßem.' },
+  { icon: 'chef', h: 'Rezepte sind Richtlinien', p: 'Herd, Ofen, Topf und Zutaten sind überall anders. Auf Augen, Nase und Gaumen verlassen und anpassen, statt stur Minuten zu zählen.' },
+  { icon: 'thermo', h: 'Teller vorwärmen', p: 'Warme Gerichte auf warmen Tellern, Kaltes auf gekühlten – so bleibt Temperatur und Geschmack länger erhalten.' },
+  { icon: 'leaf', h: 'Saisonal einkaufen', p: 'Was gerade Saison hat und aus der Nähe kommt, ist reifer, aromatischer und meist günstiger.' },
+  { icon: 'heart', h: 'Mut zum Ausprobieren', p: 'Gewürze und Kräuter variieren und Gerichte zu deinen eigenen machen. Aus jedem Versuch lernst du etwas.' }
+];
+const KITCHEN_KIT = [
+  { h: 'Messer & Schneiden', items: ['Großes Kochmesser (ca. 20 cm)', 'Kleines Schälmesser', 'Brotmesser mit Wellenschliff', 'Großes, rutschfestes Schneidebrett', 'Wetzstahl oder Schleifstein', 'Sparschäler'] },
+  { h: 'Töpfe & Pfannen', items: ['Edelstahl- oder Gusseisenpfanne für scharfes Anbraten', 'Beschichtete Pfanne für Eier und Fisch', 'Großer Topf für Pasta und Suppe', 'Schwerer Schmortopf mit Deckel', 'Kleiner Stieltopf für Saucen', 'Backblech mit Gitter'] },
+  { h: 'Helfer', items: ['Mehrere große Schüsseln', 'Feines Sieb', 'Schneebesen, Kochlöffel, Pfannenwender', 'Küchenzange', 'Feine Reibe für Zitrusschale und Parmesan', 'Teigkarte'] },
+  { h: 'Messen & Geräte', items: ['Digitale Küchenwaage', 'Einstich-Thermometer', 'Messbecher', 'Stabmixer', 'Küchenwecker', 'Optional: Standmixer oder Küchenmaschine'] }
 ];

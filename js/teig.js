@@ -297,7 +297,7 @@
     const rs = (d.recipes || []).map(getR).filter(Boolean);
     const others = allRecipes().filter(r => !(d.recipes || []).includes(r.id)).sort((a, b) => a.title.localeCompare(b.title, 'de'));
     let s = rs.length ? rs.map(r => '<article class="lpanel trecipe">' +
-      '<a class="trhead" href="#/r/' + encodeURIComponent(r.id) + '">' + (r.img ? '<span class="trimg"><img src="' + esc(r.img) + '" alt=""></span>' : '<span class="trimg emo" style="--c1:' + esc(r.c1) + ';--c2:' + esc(r.c2) + '">' + esc(r.emoji) + '</span>') +
+      '<a class="trhead" href="#/r/' + encodeURIComponent(r.id) + '">' + (window.CK.pic(r) ? '<span class="trimg"><img ' + window.CK.pic(r) + ' alt=""></span>' : '<span class="trimg emo" style="--c1:' + esc(r.c1) + ';--c2:' + esc(r.c2) + '">' + esc(r.emoji) + '</span>') +
       '<span><small>' + esc(r.kind) + ' · ' + fmtTime(r.time) + ' · ' + r.serves + ' Port.</small><b>' + esc(r.title) + '</b></span></a>' +
       '<div class="trings">' + r.groups.map(gr => '<div><h4>' + esc(gr.name) + '</h4><ul>' + gr.items.map(it => '<li>' + esc(ingLine(it)) + '</li>').join('') + '</ul></div>').join('') + '</div>' +
       '<div class="btns"><a class="btn main small" href="#/r/' + encodeURIComponent(r.id) + '">' + ic('book') + 'Öffnen</a><a class="btn small" href="#/neu/' + encodeURIComponent(r.id) + '">' + ic('edit') + 'Bearbeiten</a>' +
