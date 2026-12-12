@@ -32,7 +32,7 @@
     origSet(k, v);
     if (!applying && isSynced(k)) {
       setMeta({ dirty: true, localUpdated: Date.now() });
-      if (configured()) { clearTimeout(pushTimer); pushTimer = setTimeout(() => sync(), 3000); }
+      if (configured()) { clearTimeout(pushTimer); pushTimer = setTimeout(() => sync(), 1500); }
       paintDots();
     }
   };
@@ -162,7 +162,7 @@
     const del = mdel(r.del, l.del), ddel = mdel(r.ddel, l.ddel);
     return { v: Math.max(l.v || 0, r.v || 0), notes: mlist(l.notes, r.notes, del), del, doughs: mlist(l.doughs, r.doughs, ddel), ddel };
   }
-  function applyLocal(data) {
+  function applyLocal(data, notify) {
     applying = true;
     try {
       // off_-Einträge, die es nicht mehr gibt, entfernen
@@ -174,7 +174,7 @@
     const a = document.activeElement, typing = a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);
     const busy = typing || /^#\/neu/.test(location.hash) || document.getElementById('iedit') || document.querySelector('#teigform, #doughform, #stageform');
     if (busy) { CK.renderShell(); toast('Neue Daten vom anderen Gerät – nach dem Speichern aktualisiert', 'sync'); }
-    else CK.refresh();
+    else { CK.refresh(); if (notify) toast('Neu vom anderen Gerät übernommen', 'sync'); }
   }
 
   // Vergleich unabhängig von der Reihenfolge – sonst würden sich zwei Geräte endlos gegenseitig „aktualisieren“
@@ -212,7 +212,8 @@
           if (remoteChanged) {
             const preferLocal = m.dirty && m.localUpdated > (remote.doc.updated || 0) && !firstConnect;
             result = merge(local, remote.doc.data || {}, firstConnect, preferLocal);
-            applyLocal(result);
+            const changed = canon(result) !== canon(local);
+            applyLocal(result, changed && m.lastSync && !firstConnect);
           } else if (!m.dirty) {
             setMeta({ lastSync: Date.now(), error: '' });
             return true;
@@ -317,10 +318,14 @@
   });
 
   /* ---------- Wann synchronisiert wird ---------- */
-  window.CKSYNC = { state, sync, configured, photo: { get: n => configured() ? photoApi.get(n) : Promise.reject(new Error('nicht verbunden')) }, touch() { setMeta({ dirty: true, localUpdated: Date.now() }); sync(); } };
+  const info = () => { if (!configured()) return ''; const m = meta(), st = state(); return st === 'err' ? 'Fehler: ' + (m.error || 'unbekannt') : st === 'wait' ? 'Speichert gleich …' : 'Automatisch · zuletzt ' + ago(m.lastSync); };
+  window.CKSYNC = { state, sync, configured, info, photo: { get: n => configured() ? photoApi.get(n) : Promise.reject(new Error('nicht verbunden')) }, touch() { setMeta({ dirty: true, localUpdated: Date.now() }); sync(); } };
   setTimeout(() => sync(), 800);                                                  // beim Öffnen
   document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); }); // zurück in die App
   window.addEventListener('online', () => sync());                               // wieder online
-  setInterval(() => { if (!document.hidden) sync(); }, 120000);                  // alle 2 Minuten
-  window.addEventListener('pagehide', () => { if (meta().dirty && configured()) sync(); });
+  setInterval(() => { if (!document.hidden && navigator.onLine !== false) sync(); }, 30000); // alle 30 Sekunden, solange offen
+  // Beim Wegwechseln (Handy: App-Wechsel, Bildschirm aus) Änderungen sofort hochladen
+  const flush = () => { if (meta().dirty && configured()) { clearTimeout(pushTimer); sync(); } };
+  document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
+  window.addEventListener('pagehide', flush);
 })();

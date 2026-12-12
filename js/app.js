@@ -210,6 +210,17 @@
     { g: 'Lernen', items: [['grundlagen', 'learn', 'Grundlagen']] }
   ];
   const LOGO = '<svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="14" fill="url(#ag)"/><g class="steam"><path d="M18 14c-2 2 2 3 0 6M25 12c-2 2 2 4 0 7" fill="none" stroke="#fff" stroke-opacity=".85" stroke-width="2.2" stroke-linecap="round"/></g><path d="M30 19c0-5 4-8 9-8 0 5-3 8-9 8z" fill="#fff" fill-opacity=".9"/><path d="M11 24h26v6a8 8 0 0 1-8 8H19a8 8 0 0 1-8-8z" fill="#fff"/><path d="M7 25h34" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg>';
+  // „Mehr“-Menü am Handy: alles, was nicht in die untere Leiste passt
+  const MORE = [['vorrat', 'pot', 'Was koche ich?', 'Mit dem, was da ist'], ['teig', 'pizza', 'Teig', 'Rechner & Zeitplan'], ['erstellen', 'sparkles', 'Rezepte erstellen', 'Mit KI'], ['grundlagen', 'learn', 'Grundlagen', 'Techniken & Wissen']];
+  function openMore() {
+    const st = window.CKSYNC ? CKSYNC.state() : 'off', info = window.CKSYNC && CKSYNC.info ? CKSYNC.info() : '';
+    openOverlay('<div class="modal msheet"><span class="mgrab"></span>' +
+      '<div class="mgrid">' + MORE.map(([h, i, l, s]) => '<a href="#/' + h + '" class="mitem">' + '<span class="mic">' + ic(i) + '</span><b>' + l + '</b><small>' + s + '</small></a>').join('') + '</div>' +
+      '<a href="#/sync" class="mrow"><span class="mic">' + ic('sync') + '</span><span><b>Synchronisieren</b><small>' + esc(info || 'Nicht verbunden – hier einrichten') + '</small></span><i class="syncdot ' + st + '"></i></a>' +
+      '<a href="#/neu" class="mrow"><span class="mic">' + ic('plus') + '</span><span><b>Rezept hinzufügen</b><small>Selbst eintippen</small></span></a>' +
+      '<div class="mtheme"><span>Darstellung</span>' + themeSeg() + '</div>' +
+      '<div class="mfoot"><a href="#" data-act="export">' + ic('download') + 'Sichern</a><a href="#" data-act="import">' + ic('upload') + 'Laden</a><a href="#" data-act="importrec">' + ic('book') + 'Import</a></div></div>');
+  }
   function themeSeg() {
     const t = store.get('theme', 'auto');
     return '<div class="seg" role="group" aria-label="Darstellung">' + [['auto', 'Auto'], ['light', 'Hell'], ['dark', 'Dunkel']].map(([v, l]) =>
@@ -225,11 +236,13 @@
       '<div class="sidefoot"><a class="btn main small" href="#/neu">' + ic('plus') + 'Rezept hinzufügen</a>' + themeSeg() +
       '<a class="syncrow' + (route === 'sync' ? ' on' : '') + '" href="#/sync">' + ic('sync') + '<span>Synchronisieren</span><i class="syncdot ' + (window.CKSYNC ? CKSYNC.state() : '') + '"></i></a>' +
       '<div class="footrow"><span>' + n + ' Rezepte</span><span><a href="#" data-act="export" title="Alle Daten als Datei sichern">Sichern</a> · <a href="#" data-act="import" title="Gesicherte Datei laden">Laden</a> · <a href="#" data-act="importrec" title="Rezepte aus einer Datei zu deinen hinzufügen">Import</a></span></div></div></div>';
-    $('#topbar').innerHTML = '<a class="brand" href="#/">' + LOGO + 'Cookinary</a><button class="searchbtn" data-act="search">' + ic('search') + '<span>Rezepte, Techniken …</span></button>' +
-      '<a class="iconbtn syncbtn" href="#/sync" aria-label="Synchronisieren">' + ic('sync') + '<i class="syncdot ' + (window.CKSYNC ? CKSYNC.state() : '') + '"></i></a>' +
-      '<button class="iconbtn" data-act="cycletheme" aria-label="Darstellung wechseln">' + ic({ auto: 'auto', light: 'sun', dark: 'moon' }[store.get('theme', 'auto')]) + '</button>';
-    const tabs = [['', 'home', 'Start'], ['rezepte', 'book', 'Rezepte'], ['erstellen', 'sparkles', 'Erstellen'], ['planer', 'calendar', 'Planer'], ['einkauf', 'cart', 'Einkauf']];
-    $('#tabbar').innerHTML = tabs.map(([h, i, l]) => '<a href="#/' + h + '" class="' + (route === h || (h === 'rezepte' && route === 'r') ? 'on' : '') + '">' + ic(i) + l + '</a>').join('');
+    $('#topbar').innerHTML = '<a class="brand" href="#/">' + LOGO + 'Cookinary</a><button class="searchbtn" data-act="search">' + ic('search') + '<span>Suchen …</span></button>' +
+      '<a class="iconbtn syncbtn" href="#/sync" aria-label="Synchronisieren">' + ic('sync') + '<i class="syncdot ' + (window.CKSYNC ? CKSYNC.state() : '') + '"></i></a>';
+    const tabs = [['', 'home', 'Start'], ['rezepte', 'book', 'Rezepte'], ['planer', 'calendar', 'Planer'], ['einkauf', 'cart', 'Einkauf']];
+    const shopN = store.get('shop', []).filter(x => !x.done).length, inMore = MORE.some(m => m[0] === route) || ['technik', 'sync', 'neu', 'koch'].includes(route);
+    $('#tabbar').innerHTML = tabs.map(([h, i, l]) => '<a href="#/' + h + '" class="' + (route === h || (h === 'rezepte' && route === 'r') ? 'on' : '') + '">' + ic(i) + l +
+      (h === 'einkauf' && shopN ? '<em class="tbadge">' + (shopN > 99 ? '99+' : shopN) + '</em>' : '') + '</a>').join('') +
+      '<button class="' + (inMore ? 'on' : '') + '" data-act="more" aria-label="Mehr">' + ic('grid') + 'Mehr</button>';
   }
   function setTheme(v) {
     store.set('theme', v);
@@ -1122,6 +1135,7 @@
       w.querySelector('[data-a="1"]').focus();
     });
   }
+  document.addEventListener('click', e => { const a = e.target.closest('.msheet a[href^="#/"]'); if (a && a.getAttribute('href') === location.hash) closeOverlay(); });
   function closeOverlay() { const o = $('#overlay'); o.hidden = true; o.innerHTML = ''; }
 
   /* ---------- Sichern / Laden ---------- */
@@ -1278,6 +1292,7 @@
       plandone() { const p = store.get('plan', {}); const x = (p[el.dataset.day] || [])[+el.dataset.i]; if (x) x.done = el.checked; store.set('plan', p); rerender(); },
       plandel() { const p = store.get('plan', {}); (p[el.dataset.day] || []).splice(+el.dataset.i, 1); if (!p[el.dataset.day].length) delete p[el.dataset.day]; store.set('plan', p); rerender(); },
       weekshop() { weekToShop(planSel); },
+      more() { openMore(); },
       shopweek() { if (weekToShop(todayIso())) rerender(); },
       async shopweekb() {
         const nx = iso(addDays(monday(new Date()), 7));
