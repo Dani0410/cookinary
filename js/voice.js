@@ -3,7 +3,9 @@
   const { $, $$, ic, store, toast } = window.CK;
   const synth = window.speechSynthesis;
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  const canSpeak = !!(synth && window.SpeechSynthesisUtterance);
+  const canSynth = !!(synth && window.SpeechSynthesisUtterance);
+  const canNat = typeof WebAssembly === 'object' && 'caches' in window && !!window.Worker && !!(window.AudioContext || window.webkitAudioContext);
+  const canSpeak = canSynth || canNat;
 
   /* ---------- Text für die Sprachausgabe aufbereiten ---------- */
   const UNITS = [[/(\d)\s*kg\b/g, '$1 Kilogramm'], [/(\d)\s*g\b/g, '$1 Gramm'], [/(\d)\s*ml\b/g, '$1 Milliliter'], [/(\d)\s*l\b/g, '$1 Liter'],
@@ -17,10 +19,10 @@
     return t.replace(/\s*\n+\s*/g, '. ').replace(/\.\s*\./g, '.').replace(/\s{2,}/g, ' ').trim();
   }
   // In kurze Stücke teilen: lange Texte brechen in manchen Browsern sonst ab
-  function chunks(t) {
+  function chunks(t, max, firstShort) {
     const parts = t.match(/[^.!?;:]+[.!?;:]*\s*/g) || [t], out = [];
     let cur = '';
-    parts.forEach(p => { if ((cur + p).length > 220 && cur) { out.push(cur); cur = p; } else cur += p; });
+    parts.forEach(p => { if (cur && ((cur + p).length > (max || 220) || (firstShort && !out.length))) { out.push(cur); cur = p; } else cur += p; });
     if (cur.trim()) out.push(cur);
     return out.map(s => s.trim()).filter(s => /[\p{L}\d]/u.test(s));
   }
@@ -28,21 +30,131 @@
   /* ---------- Sprachausgabe ---------- */
   let voice = null, run = 0, speaking = null;
   function pickVoice() {
-    if (!canSpeak) return;
+    if (!canSynth) return;
     const vs = synth.getVoices().filter(v => /^de/i.test(v.lang));
     const pref = store.get('voicename', '');
     voice = vs.find(v => v.name === pref) || vs.find(v => /de[-_]AT/i.test(v.lang)) || vs.find(v => /google/i.test(v.name)) || vs.find(v => v.localService) || vs[0] || null;
   }
-  if (canSpeak) { pickVoice(); synth.addEventListener && synth.addEventListener('voiceschanged', pickVoice); }
+  if (canSynth) { pickVoice(); synth.addEventListener && synth.addEventListener('voiceschanged', pickVoice); }
+
+  /* ---------- Natürliche Stimme: Piper „Thorsten“, läuft komplett auf dem Gerät ---------- */
+  const VC = 'cookinary-voice';
+  const HF = 'https://huggingface.co/rhasspy/piper-voices/resolve/main/de/de_DE/thorsten/medium/de_DE-thorsten-medium.onnx';
+  const PH = 'https://cdn.jsdelivr.net/npm/@diffusionstudio/piper-wasm@1.0.0/build/piper_phonemize';
+  const OR = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.18.0/dist/';
+  const NFILES = { cfg: HF + '.json', ort: OR + 'ort.wasm.min.js', phJs: PH + '.js', phWasm: PH + '.wasm', ortWasm: OR + 'ort-wasm-simd.wasm', phData: PH + '.data', model: HF };
+  const NSIZE = { cfg: 7e3, ort: 143e3, phJs: 121e3, phWasm: 635e3, ortWasm: 10.6e6, phData: 18.1e6, model: 63.2e6 };
+  const NTOTAL = Object.values(NSIZE).reduce((a, b) => a + b, 0);
+  const nat = { have: null, dl: null, pct: 0, err: '', worker: null, ready: null, ctx: null, src: null, n: 0, cbs: {}, broken: false };
+  const natOn = () => !!nat.have && !nat.broken && store.get('voicenat', true);
+  async function natHave() {
+    if (!canNat) return (nat.have = false);
+    try { const c = await caches.open(VC); nat.have = (await Promise.all(Object.values(NFILES).map(u => c.match(u)))).every(Boolean); } catch (e) { nat.have = false; }
+    return nat.have;
+  }
+  async function natDownload(quiet) {
+    if (nat.dl) return nat.dl;
+    nat.err = ''; nat.pct = 0;
+    nat.dl = (async () => {
+      try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { }
+      const c = await caches.open(VC), got = {};
+      let shown = -1;
+      const prog = () => { nat.pct = Math.min(99, Math.floor(Object.values(got).reduce((a, b) => a + b, 0) / NTOTAL * 100)); if (nat.pct !== shown) { shown = nat.pct; natUi(); } };
+      for (const [k, u] of Object.entries(NFILES)) {
+        if (await c.match(u)) { got[k] = NSIZE[k]; prog(); continue; }
+        const r = await fetch(u);
+        if (!r.ok) throw new Error('Laden fehlgeschlagen (Fehler ' + r.status + ')');
+        const rd = r.body.getReader(), parts = [];
+        let n = 0;
+        for (; ;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); n += value.length; got[k] = Math.min(n, NSIZE[k]); prog(); }
+        await c.put(u, new Response(new Blob(parts), { headers: { 'Content-Type': r.headers.get('Content-Type') || 'application/octet-stream' } }));
+        got[k] = NSIZE[k]; prog();
+      }
+      nat.have = true; nat.broken = false; nat.pct = 100; store.set('voicenat', true);
+      if (!quiet || !$('#natbox')) toast('Die natürliche Stimme ist bereit', 'check');
+      return true;
+    })().catch(e => { nat.err = /fetch|network/i.test(e.message) ? 'Keine Verbindung – bitte später nochmal probieren.' : e.message; if (!quiet) toast('Stimme: ' + nat.err, 'info'); return false; })
+      .finally(() => { nat.dl = null; natUi(); });
+    natUi();
+    return nat.dl;
+  }
+  async function natDelete() {
+    natStop(); if (nat.worker) { try { nat.worker.terminate(); } catch (e) { } }
+    nat.worker = null; nat.ready = null; nat.have = false;
+    store.set('voicenatauto', false);
+    try { await caches.delete(VC); } catch (e) { }
+    natUi(); toast('Die natürliche Stimme wurde vom Gerät gelöscht', 'trash');
+  }
+  function natCall(m) {
+    return new Promise((res, rej) => { const id = ++nat.n; nat.cbs[id] = d => d.ok ? res(d) : rej(new Error(d.err)); nat.worker.postMessage(Object.assign({ id }, m)); });
+  }
+  // Stimme starten (Modell aus dem Speicher laden). Läuft im Hintergrund, damit die Seite flüssig bleibt.
+  function natStart() {
+    if (nat.ready) return nat.ready;
+    const v = (($('script[src*="voice.js"]') || {}).src || '').split('?')[1] || '';
+    nat.worker = new Worker('js/piper-worker.js?' + v);
+    nat.worker.onmessage = e => { const cb = nat.cbs[e.data.id]; delete nat.cbs[e.data.id]; if (cb) cb(e.data); };
+    nat.worker.onerror = () => { const cbs = nat.cbs; nat.cbs = {}; Object.values(cbs).forEach(cb => cb({ ok: false, err: 'Die Stimme konnte nicht starten' })); };
+    nat.ready = natCall({ type: 'init', files: NFILES }).catch(e => { nat.ready = null; try { nat.worker.terminate(); } catch (x) { } nat.worker = null; throw e; });
+    return nat.ready;
+  }
+  function natSay(list, my) {
+    if (!nat.ctx) { const C = window.AudioContext || window.webkitAudioContext; nat.ctx = new C(); }
+    if (nat.ctx.state === 'suspended') nat.ctx.resume();
+    const rate = store.get('voicerate', 1);
+    const gen = i => natStart().then(() => natCall({ type: 'speak', text: list[i], rate }));
+    return new Promise(res0 => {
+      const res = v => { if (nat.end === res) nat.end = null; res0(v); }; nat.end = res;
+      let pending = gen(0);
+      const play = i => {
+        if (my !== run) return res(false);
+        if (i >= list.length) { speaking = null; mark(); return res(true); }
+        pending.then(d => {
+          if (my !== run) return res(false);
+          if (i + 1 < list.length) pending = gen(i + 1); // nächsten Satz schon berechnen, während dieser läuft
+          if (!d.pcm || !d.pcm.length) return play(i + 1);
+          const buf = nat.ctx.createBuffer(1, d.pcm.length, d.sr); buf.copyToChannel(d.pcm, 0);
+          const s = nat.ctx.createBufferSource(); s.buffer = buf; s.connect(nat.ctx.destination);
+          s.onended = () => { if (nat.src === s) nat.src = null; play(i + 1); };
+          nat.src = s; s.start();
+        }).catch(e => {
+          if (my !== run) return res(false);
+          nat.broken = true;
+          toast('Die natürliche Stimme hat nicht geklappt (' + e.message + '). Ich nehme die Handy-Stimme.', 'info');
+          if (!canSynth) { speaking = null; mark(); return res(false); }
+          synthSay(chunks(list.slice(i).join(' ')), my).then(res);
+        });
+      };
+      play(0);
+    });
+  }
+  function natStop() { const f = nat.end; nat.end = null; if (f) f(false); if (nat.src) { const s = nat.src; nat.src = null; s.onended = null; try { s.stop(); } catch (e) { } } }
+  // Vorwärmen, wenn eine Seite mit Vorlesen geöffnet wird
+  function natWarm() { if (natOn() && /^#\/(koch|r|erstellen)\b/.test(location.hash)) natStart().catch(() => null); }
+  natHave().then(have => {
+    natWarm();
+    // Im WLAN einmalig von selbst laden
+    const cn = navigator.connection;
+    if (!have && canNat && store.get('voicenatauto', true) && cn && /wifi|ethernet/.test(cn.type || '') && !cn.saveData)
+      setTimeout(() => { if (!nat.have && !nat.dl) { toast('Die natürliche Vorlese-Stimme wird im WLAN geladen …', 'download'); natDownload(true); } }, 8000);
+  });
+  window.addEventListener('hashchange', () => setTimeout(natWarm, 300));
 
   // Liest Text vor. Gibt ein Promise zurück, das nach dem Vorlesen (oder Abbrechen) erfüllt ist.
   function say(text, opt) {
     opt = opt || {};
     if (!canSpeak) { toast('Dein Browser kann leider nicht vorlesen', 'info'); return Promise.resolve(false); }
     stop();
-    const my = ++run, list = chunks(clean(text));
+    const my = ++run, txt = clean(text), useNat = natOn() || (!canSynth && nat.have);
+    const list = useNat ? chunks(txt, 180, true) : chunks(txt);
     if (!list.length) return Promise.resolve(false);
     speaking = opt.tag || 'x'; mark();
+    if (useNat) return natSay(list, my);
+    if (!canSynth) { speaking = null; mark(); toast('Lade unter Mehr → Vorlesen die natürliche Stimme', 'info'); return Promise.resolve(false); }
+    if (canNat && !nat.have && !store.get('voicehint', false)) { store.set('voicehint', true); setTimeout(() => toast('Tipp: Unter Mehr → Vorlesen gibt es eine viel natürlichere Stimme – gratis', 'sparkles'), 1500); }
+    return synthSay(list, my);
+  }
+  function synthSay(list, my) {
     return new Promise(res => {
       let i = 0;
       const next = () => {
@@ -57,30 +169,46 @@
       next();
     });
   }
-  function stop() { run++; speaking = null; if (canSpeak) synth.cancel(); mark(); }
+  function stop() { run++; speaking = null; natStop(); if (canSynth) synth.cancel(); mark(); }
   // Knöpfe, die gerade vorlesen, hervorheben
   function mark() { $$('[data-v="read"],[data-v="say"],[data-v="cookread"],[data-v="vtest"]').forEach(b => b.classList.toggle('on', !!speaking && b.dataset.tag === speaking)); }
 
   /* ---------- Einstellungen: Stimme und Tempo ---------- */
   const nf = v => String(Math.round(v * 100) / 100).replace('.', ',');
   function voiceList() {
-    const all = canSpeak ? synth.getVoices() : [], de = all.filter(v => /^de/i.test(v.lang));
+    const all = canSynth ? synth.getVoices() : [], de = all.filter(v => /^de/i.test(v.lang));
     return (de.length ? de : all).slice().sort((a, b) => a.lang.localeCompare(b.lang) || a.name.localeCompare(b.name));
   }
   function langName(l) { return /AT/i.test(l) ? 'Österreich' : /CH/i.test(l) ? 'Schweiz' : /DE/i.test(l) ? 'Deutschland' : l; }
   function setHtml() {
     const vs = voiceList(), cur = voice ? voice.name : '', rate = store.get('voicerate', 1), pitch = store.get('voicepitch', 1);
     return '<div class="modal small vset"><div class="mhead"><div><span class="eyebrow">Vorlesen</span><h2>Stimme und Tempo</h2></div><button class="iconbtn flat" data-act="close" aria-label="Schließen">' + ic('x') + '</button></div>' +
+      natHtml() +
+      '<label class="f"><span class="vlab">Tempo <b id="vsratev">' + nf(rate) + '×</b></span><input type="range" id="vsrate" min="0.5" max="1.5" step="0.05" value="' + rate + '"><span class="vscale"><small>langsam</small><small>normal</small><small>schnell</small></span></label>' +
+      '<div class="synthopts" id="synthopts"' + (natOn() ? ' hidden' : '') + '>' + (canNat ? '<span class="tp-l">Handy-Stimme</span>' : '') +
       '<label class="f">Stimme' + (vs.length ? '<select id="vsname">' + vs.map(v => '<option value="' + CK.esc(v.name) + '"' + (v.name === cur ? ' selected' : '') + '>' + CK.esc(v.name.replace(/^(Microsoft|Google)\s+/, '').replace(/\s*-\s*German.*$/i, '')) + ' · ' + langName(v.lang) + (v.localService ? '' : ' (online)') + '</option>').join('') + '</select>'
         : '<small class="sidenote">Auf diesem Gerät wurden keine Stimmen gefunden. Am Handy unter Einstellungen → Allgemeine Verwaltung → Text-zu-Sprache eine deutsche Stimme installieren.</small>') + '</label>' +
-      '<label class="f"><span class="vlab">Tempo <b id="vsratev">' + nf(rate) + '×</b></span><input type="range" id="vsrate" min="0.5" max="1.5" step="0.05" value="' + rate + '"><span class="vscale"><small>langsam</small><small>normal</small><small>schnell</small></span></label>' +
-      '<label class="f"><span class="vlab">Tonhöhe <b id="vspitchv">' + nf(pitch) + '</b></span><input type="range" id="vspitch" min="0.5" max="1.5" step="0.05" value="' + pitch + '"><span class="vscale"><small>tiefer</small><small>normal</small><small>höher</small></span></label>' +
+      '<label class="f"><span class="vlab">Tonhöhe <b id="vspitchv">' + nf(pitch) + '</b></span><input type="range" id="vspitch" min="0.5" max="1.5" step="0.05" value="' + pitch + '"><span class="vscale"><small>tiefer</small><small>normal</small><small>höher</small></span></label></div>' +
       '<div class="btns"><button class="btn main" data-v="vtest" data-tag="vtest">' + ic('play') + 'Probe hören</button><button class="btn" data-v="vreset">Zurücksetzen</button></div>' +
       '<p class="sidenote">Gilt nur für dieses Gerät, weil jedes Handy andere Stimmen hat. Mehr Stimmen bekommst du in den Android-Einstellungen unter „Text-zu-Sprache“.</p></div>';
+  }
+  function natHtml() {
+    if (!canNat) return '';
+    let s = '<div class="natbox" id="natbox"><div class="nathead"><span class="mic">' + ic('sparkles') + '</span><div><b>Natürliche Stimme „Thorsten“</b><small>Klingt viel menschlicher. Läuft direkt auf dem Gerät – gratis und auch offline.</small></div></div>';
+    if (nat.dl) s += '<div class="natbar"><i style="width:' + nat.pct + '%"></i></div><small class="sidenote">Wird geladen … ' + nat.pct + ' % von ca. 93 MB. Du kannst Cookinary dabei normal weiterbenutzen.</small>';
+    else if (nat.have) s += '<div class="seg" role="group" aria-label="Stimme wählen"><button data-v="natuse" data-on="1" class="' + (natOn() ? 'on' : '') + '">Natürlich</button><button data-v="natuse" data-on="0" class="' + (natOn() ? '' : 'on') + '"' + (canSynth ? '' : ' disabled') + '>Handy-Stimme</button></div>' +
+      '<button class="linkbtn" data-v="natdel">' + ic('trash') + 'Vom Gerät löschen (93 MB)</button>';
+    else s += (nat.err ? '<p class="sidenote">⚠️ ' + CK.esc(nat.err) + '</p>' : '') + '<button class="btn main small" data-v="natdl">' + ic('download') + 'Jetzt laden · ca. 93 MB, einmalig</button><small class="sidenote">Am besten im WLAN – dort lädt Cookinary sie auch von selbst.</small>';
+    return s + '</div>';
+  }
+  function natUi() {
+    const b = $('#natbox'); if (b) b.outerHTML = natHtml();
+    const o = $('#synthopts'); if (o) o.hidden = natOn();
   }
   function openSettings() {
     if (!canSpeak) { toast('Dein Browser kann leider nicht vorlesen', 'info'); return; }
     stop(); CK.openOverlay(setHtml());
+    if (nat.have == null) natHave().then(natUi);
     if (!voiceList().length) setTimeout(() => { if ($('.vset') && voiceList().length) { pickVoice(); CK.openOverlay(setHtml()); } }, 700);
   }
   const SAMPLE = 'Hallo! So klinge ich beim Vorlesen. Zwiebel in Würfel schneiden und in 2 Esslöffeln Öl 3 bis 4 Minuten glasig anschwitzen.';
@@ -218,6 +346,9 @@
     }
     else if (v === 'mic') { e.preventDefault(); const inp = document.getElementById(b.dataset.f); if (!inp) return; if (rec || talk) { stopListen(); stop(); listening(false, inp); } else listen(inp); }
     else if (v === 'vset') { e.preventDefault(); openSettings(); }
+    else if (v === 'natdl') { e.preventDefault(); store.set('voicenatauto', true); natDownload(true).then(ok => { if (ok && $('#natbox')) say(SAMPLE, { tag: 'vtest' }); }); }
+    else if (v === 'natuse') { e.preventDefault(); store.set('voicenat', b.dataset.on === '1'); nat.broken = false; natUi(); say(SAMPLE, { tag: 'vtest' }); }
+    else if (v === 'natdel') { e.preventDefault(); natDelete(); }
     else if (v === 'vtest') { e.preventDefault(); if (speaking === 'vtest') stop(); else say(SAMPLE, { tag: 'vtest' }); }
     else if (v === 'vreset') { e.preventDefault(); store.set('voicename', ''); store.set('voicerate', 1); store.set('voicepitch', 1); pickVoice(); CK.openOverlay(setHtml()); say(SAMPLE, { tag: 'vtest' }); }
     else if (v === 'autoread') { e.preventDefault(); const on = !store.get('voicechat', false); store.set('voicechat', on); markChat(); if (!on) stop(); toast(on ? 'Antworten werden vorgelesen' : 'Vorlesen aus', 'info'); }
@@ -226,7 +357,7 @@
   window.addEventListener('hashchange', () => { stopListen(); stop(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden) { stopListen(); } });
 
-  window.CKVOICE = { openSettings, say, stop, clean, canSpeak, canListen: !!SR, cookBtn, cookStep, chatBtns, chatHead, markChat,
+  window.CKVOICE = { natState: () => ({ have: nat.have, on: natOn(), dl: !!nat.dl, pct: nat.pct, err: nat.err }), natDownload, openSettings, say, stop, clean, canSpeak, canListen: !!SR, cookBtn, cookStep, chatBtns, chatHead, markChat,
     readBtn: () => canSpeak ? '<span class="vgroup"><button class="btn small voicebtn" data-v="read" data-tag="recipe">' + ic('volume') + '<span>Vorlesen</span></button><button class="iconbtn flat" data-v="vset" aria-label="Stimme und Tempo" title="Stimme und Tempo">' + ic('settings') + '</button></span>' : '',
     setRow: () => canSpeak ? '<a href="#" class="mrow" data-v="vset"><span class="mic">' + ic('volume') + '</span><span><b>Vorlesen</b><small>Stimme und Tempo einstellen</small></span></a>' : '' };
 })();

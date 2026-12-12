@@ -885,3 +885,18 @@
 .vset input[type=range] { width: 100%; accent-color: var(--accent); margin-top: 6px; }
 .vscale { display: flex; justify-content: space-between; color: var(--muted); font-weight: 500; }
 .vset .btns { margin: 14px 0 8px; }
+
+.natbox { padding: 14px; margin: 4px 0 14px; border-radius: 16px; border: 1px solid var(--line); background: var(--panel2); display: grid; gap: 10px; }
+.nathead { display: flex; gap: 10px; align-items: flex-start; }
+.nathead .mic { flex: none; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: linear-gradient(135deg, var(--accent), #3b82f6); color: #fff; }
+.nathead .mic svg { width: 18px; height: 18px; }
+.nathead b { display: block; }
+.nathead small { color: var(--muted); }
+.natbar { height: 8px; border-radius: 99px; background: var(--line); overflow: hidden; }
+.natbar i { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), #3b82f6); transition: width .3s; }
+.natbox .sidenote { margin: 0; }
+.linkbtn { justify-self: start; display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; }
+.linkbtn svg { width: 15px; height: 15px; }
+.synthopts[hidden] { display: none; }
+.vset { overflow-y: auto; overscroll-behavior: contain; }
+.vset > * { flex-shrink: 0; }

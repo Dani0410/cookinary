@@ -1,7 +1,8 @@
 /* Cookinary – Offline-Speicher
    Die Seite selbst kommt immer frisch aus dem Netz (sonst aus dem Speicher),
    Skripte, Styles und Bilder aus dem Speicher (sie tragen eine Versionsnummer).
-   Fremde Adressen (GitHub-Sync, Gemini) laufen nie über diesen Speicher. */
+   Fremde Adressen (GitHub-Sync, Gemini) laufen nie über diesen Speicher.
+   Die Vorlese-Stimme liegt in einem eigenen Speicher („cookinary-voice“) und bleibt bei Updates erhalten. */
 const CACHE = 'cookinary-v1';
 const DEV = /^(localhost|127\.0\.0\.1)$/.test(self.location.hostname);
 const SCOPE = new URL(self.registration.scope);
@@ -21,7 +22,7 @@ self.addEventListener('install', e => {
   e.waitUntil(fetch('./', { cache: 'no-cache' }).then(r => caches.open(CACHE).then(c => c.put(SCOPE.href, r.clone())).then(() => r.text())).then(precache).catch(() => null).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE && !k.startsWith('cookinary-voice')).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 
 const isPage = (req, url) => req.mode === 'navigate' || url.href === SCOPE.href || url.pathname === SCOPE.pathname + 'index.html';
