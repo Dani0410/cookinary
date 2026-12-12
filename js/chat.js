@@ -144,9 +144,10 @@
       '<label class="field">Modell<input id="aimodel" list="aimodels" value="' + esc(c.model[c.provider] || P.def) + '"><datalist id="aimodels">' + P.models.map(m => '<option value="' + m + '">').join('') + '</datalist></label>' +
       '<label class="field">' + P.name + '-API-Schlüssel<input id="aikey" type="password" autocomplete="off" placeholder="' + (key ? '•••••••• gespeichert' : 'Schlüssel einfügen') + '"></label>' +
       '<div class="btns"><button class="btn small main" data-chat="savekey">' + ic('key') + 'Speichern</button>' + (key ? '<button class="btn small" data-chat="delkey">' + ic('trash') + 'Entfernen</button>' : '') + '</div>' +
+      (c.provider === 'gemini' && window.CKSYNC && CKSYNC.configured() ? '<label class="aisync"><input type="checkbox" data-chat="aisync"' + (store.get('aisync', false) ? ' checked' : '') + '> Schlüssel über meine Sync auf meine anderen Geräte mitnehmen</label>' : '') +
       '<p class="keystate ' + (key ? 'ok' : '') + '">' + ic(key ? 'check' : 'info') + (key ? 'Schlüssel ist gespeichert.' : 'Noch kein Schlüssel gespeichert.') + '</p>' +
       '<p class="sidenote">Schlüssel holen: <a href="' + P.keyUrl + '" target="_blank" rel="noopener">' + P.keyHost + '</a>. ' + esc(P.note) + '</p>' +
-      '<p class="sidenote">Der Schlüssel bleibt nur in diesem Browser und wird direkt an ' + (c.provider === 'gemini' ? 'Google' : 'Anthropic') + ' geschickt. Bei „Sichern“ wird er nicht mitgespeichert.</p>' +
+      '<p class="sidenote">' + (c.provider === 'gemini' && store.get('aisync', false) ? 'Der Schlüssel wird in deinem privaten Daten-Repo auf GitHub mitgespeichert, damit deine anderen Geräte ihn automatisch bekommen. Er' : 'Der Schlüssel bleibt nur in diesem Browser und') + ' wird direkt an ' + (c.provider === 'gemini' ? 'Google' : 'Anthropic') + ' geschickt. Bei „Sichern“ wird er nicht mitgespeichert.</p>' +
       '<button class="btn small" data-chat="clear" style="margin-top:6px">' + ic('trash') + 'Chat leeren</button>';
   }
 
@@ -212,7 +213,8 @@
       if (k) { store.set('key_' + c.provider, k); toast('Schlüssel gespeichert', 'key'); } else toast('Einstellungen gespeichert');
       renderSide();
     }
-    if (a === 'delkey') { localStorage.removeItem('ck_key_' + c.provider); toast('Schlüssel entfernt', 'trash'); renderSide(); }
+    if (a === 'aisync') { store.set('aisync', el.checked); if (window.CKSYNC) CKSYNC.touch(); toast(el.checked ? 'Schlüssel wird mit deinen Daten synchronisiert' : 'Schlüssel bleibt nur auf diesem Gerät', 'key'); }
+    if (a === 'delkey') { if (c.provider === 'gemini') { store.set('aisync', false); if (window.CKSYNC) CKSYNC.touch(); } localStorage.removeItem('ck_key_' + c.provider); toast('Schlüssel entfernt', 'trash'); renderSide(); }
     if (a === 'clear') { if (confirm('Ganzen Chat löschen?')) { store.set('chat', []); renderLog(); } }
     if (a === 'save') {
       const msgs = store.get('chat', []), m = msgs[+el.dataset.i]; const raw = m && extractRecipe(m.text);

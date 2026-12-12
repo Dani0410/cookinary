@@ -107,7 +107,7 @@
     const data = {};
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i);
-      if (k && k.startsWith('ck_') && isSynced(k.slice(3))) data[k.slice(3)] = localStorage.getItem(k);
+      if (k && k.startsWith('ck_') && (isSynced(k.slice(3)) || (k === 'ck_key_gemini' && raw.get('aisync', false)))) data[k.slice(3)] = localStorage.getItem(k);
     }
     return data;
   }
@@ -168,6 +168,8 @@
       // off_-Einträge, die es nicht mehr gibt, entfernen
       for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k && /^ck_off_/.test(k) && !(k.slice(3) in data)) localStorage.removeItem(k); }
       Object.entries(data).forEach(([k, v]) => { if (isSynced(k) && typeof v === 'string') localStorage.setItem('ck_' + k, v); });
+      // KI-Schlüssel aus dem privaten Repo übernehmen (nur wenn ein Gerät ihn dort abgelegt hat)
+      if (typeof data.key_gemini === 'string' && data.key_gemini.length > 4) { localStorage.setItem('ck_key_gemini', data.key_gemini); raw.set('aisync', true); }
     } finally { applying = false; }
     const a = document.activeElement, typing = a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);
     const busy = typing || /^#\/neu/.test(location.hash) || document.getElementById('iedit') || document.querySelector('#teigform, #doughform, #stageform');

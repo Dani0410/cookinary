@@ -1287,6 +1287,8 @@
   });
 
   window.addEventListener('hashchange', route);
+  // Browser bitten, die Daten (Schlüssel, Fotos) nicht automatisch zu löschen
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { }
   // Private Fotos (data-photo) automatisch nachladen, egal wo sie gerendert werden
   {
     let hq = 0;
