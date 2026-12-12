@@ -1103,12 +1103,18 @@
     const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'application/json,.json';
     inp.onchange = async () => {
       const f = inp.files[0]; if (!f) return;
-      let raw;
+      let raw, jd;
       try {
         const j = JSON.parse(await f.text());
         raw = ((Array.isArray(j) ? j : j && (j.recipes || (j.app === 'cookinary' && j.data && j.data.ck_user && JSON.parse(j.data.ck_user)))) || []).filter(x => x && x.title);
-        if (!raw.length) throw new Error();
+        jd = j && !Array.isArray(j) && Array.isArray(j.doughs) ? j.doughs.filter(d => d && d.id && d.name) : [];
+        if (!raw.length && !jd.length) throw new Error();
       } catch (e) { return toast('In dieser Datei wurden keine Rezepte gefunden', 'info'); }
+      // Teig-Ordner (z. B. aus einem Kochbuch) – landen privat in deinen Teig-Daten
+      if (jd.length && window.CKTEIG) {
+        const n = await CKTEIG.importDoughs(jd);
+        if (!raw.length) { if (n) { location.hash = '#/teig'; rerender(); } return; }
+      }
       const recs = raw.map(x => normalizeRecipe(Object.assign({}, x, { example: false, photo: undefined })));
       const user = store.get('user', []);
       const have = new Set(allRecipes().map(r => r.id).concat(user.map(r => r.id)));

@@ -158,6 +158,36 @@
     if (i >= 0) t.doughs[i] = d; else t.doughs.push(d);
     save(t);
   }
+  // Teig-Ordner aus einer Datei übernehmen (Rezepte importieren → Datei mit „doughs“)
+  async function importDoughs(list) {
+    const have = doughs().map(d => d.id);
+    const fresh = list.filter(d => !have.includes(d.id)), dup = list.filter(d => have.includes(d.id));
+    let take = [];
+    if (fresh.length) {
+      if (!(await CK.ask(fresh.length + ' Teig-Ordner hinzufügen?\n' + fresh.map(d => d.name).join(', '), { ok: 'Hinzufügen', danger: false }))) return 0;
+      take = fresh.slice();
+    }
+    if (dup.length && await CK.ask(dup.length + ' Teig-Ordner aus dieser Datei hast du schon. Mit der neuen Version überschreiben?', { ok: 'Überschreiben', cancel: 'Behalten', danger: false })) take = take.concat(dup);
+    if (!take.length) { if (!fresh.length && !dup.length) return 0; toast('Teig-Ordner bleiben, wie sie sind', 'info'); return 0; }
+    const t = data(), base = Date.now(), arr = v => Array.isArray(v) ? v : [];
+    take.forEach((d, i) => {
+      const x = {
+        id: String(d.id).slice(0, 60), name: String(d.name).slice(0, 40), emoji: String(d.emoji || '🥣').slice(0, 4), unit: String(d.unit || 'Stück').slice(0, 16),
+        c1: d.c1 || '#10b981', c2: d.c2 || '#3b82f6', desc: String(d.desc || '').slice(0, 300), calc: Object.assign({}, CALC0, d.calc || {}), calcNote: String(d.calcNote || '').slice(0, 300),
+        plan: arr(d.plan).map(s => ({ h: num(s.h, 0), t: String(s.t || ''), d: String(s.d || '') })).filter(s => s.t),
+        know: arr(d.know).map(k => ({ h: String(k.h || 'Notiz'), p: String(k.p || '') })).filter(k => k.p),
+        proc: { stages: arr(d.proc && d.proc.stages), now: Object.assign({ title: 'Aktueller Stand', status: '', date: '', change: '' }, (d.proc && d.proc.now) || {}) },
+        recipes: arr(d.recipes).map(String), created: base + i, updated: base + i
+      };
+      delete t.ddel[x.id];
+      const k = t.doughs.findIndex(y => y.id === x.id);
+      if (k >= 0) { x.created = t.doughs[k].created || x.created; t.doughs[k] = x; } else t.doughs.push(x);
+    });
+    save(t);
+    if (window.CKSYNC) CKSYNC.touch();
+    toast(take.length + ' Teig-Ordner übernommen', 'check');
+    return take.length;
+  }
   // Start-Versuche (z. B. Prototyp 1) – wie die Start-Ordner nur gespeichert, wenn du sie änderst
   const SEED_NOTES = [
     { id: 'v-banhmi-p1', dough: 'banhmi', created: 1, date: '2026-10-17', title: 'Prototyp 1', method: 'Direkt', flour: 'Backfein W480 + 80 g Stärke', hyd: 65, ball: 140, hours: 2.5, temp: 230, rating: 0, photos: [],
@@ -396,6 +426,7 @@
 
   // Schnittstelle für den KI-Chat im Rezept
   window.CKTEIG = {
+    importDoughs,
     // Vor einer KI-Änderung: den aktuellen Stand als Stufe im Prozess ablegen
     snapshot(rid, change) {
       const done = [];
