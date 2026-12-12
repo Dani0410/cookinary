@@ -50,7 +50,7 @@
         if (i >= list.length) { speaking = null; mark(); return res(true); }
         const u = new SpeechSynthesisUtterance(list[i++]);
         u.lang = voice ? voice.lang : 'de-DE'; if (voice) u.voice = voice;
-        u.rate = store.get('voicerate', 1);
+        u.rate = store.get('voicerate', 1); u.pitch = store.get('voicepitch', 1);
         u.onend = next; u.onerror = next;
         synth.speak(u);
       };
@@ -59,7 +59,39 @@
   }
   function stop() { run++; speaking = null; if (canSpeak) synth.cancel(); mark(); }
   // Knöpfe, die gerade vorlesen, hervorheben
-  function mark() { $$('[data-v="read"],[data-v="say"],[data-v="cookread"]').forEach(b => b.classList.toggle('on', !!speaking && b.dataset.tag === speaking)); }
+  function mark() { $$('[data-v="read"],[data-v="say"],[data-v="cookread"],[data-v="vtest"]').forEach(b => b.classList.toggle('on', !!speaking && b.dataset.tag === speaking)); }
+
+  /* ---------- Einstellungen: Stimme und Tempo ---------- */
+  const nf = v => String(Math.round(v * 100) / 100).replace('.', ',');
+  function voiceList() {
+    const all = canSpeak ? synth.getVoices() : [], de = all.filter(v => /^de/i.test(v.lang));
+    return (de.length ? de : all).slice().sort((a, b) => a.lang.localeCompare(b.lang) || a.name.localeCompare(b.name));
+  }
+  function langName(l) { return /AT/i.test(l) ? 'Österreich' : /CH/i.test(l) ? 'Schweiz' : /DE/i.test(l) ? 'Deutschland' : l; }
+  function setHtml() {
+    const vs = voiceList(), cur = voice ? voice.name : '', rate = store.get('voicerate', 1), pitch = store.get('voicepitch', 1);
+    return '<div class="modal small vset"><div class="mhead"><div><span class="eyebrow">Vorlesen</span><h2>Stimme und Tempo</h2></div><button class="iconbtn flat" data-act="close" aria-label="Schließen">' + ic('x') + '</button></div>' +
+      '<label class="f">Stimme' + (vs.length ? '<select id="vsname">' + vs.map(v => '<option value="' + CK.esc(v.name) + '"' + (v.name === cur ? ' selected' : '') + '>' + CK.esc(v.name.replace(/^(Microsoft|Google)\s+/, '').replace(/\s*-\s*German.*$/i, '')) + ' · ' + langName(v.lang) + (v.localService ? '' : ' (online)') + '</option>').join('') + '</select>'
+        : '<small class="sidenote">Auf diesem Gerät wurden keine Stimmen gefunden. Am Handy unter Einstellungen → Allgemeine Verwaltung → Text-zu-Sprache eine deutsche Stimme installieren.</small>') + '</label>' +
+      '<label class="f"><span class="vlab">Tempo <b id="vsratev">' + nf(rate) + '×</b></span><input type="range" id="vsrate" min="0.5" max="1.5" step="0.05" value="' + rate + '"><span class="vscale"><small>langsam</small><small>normal</small><small>schnell</small></span></label>' +
+      '<label class="f"><span class="vlab">Tonhöhe <b id="vspitchv">' + nf(pitch) + '</b></span><input type="range" id="vspitch" min="0.5" max="1.5" step="0.05" value="' + pitch + '"><span class="vscale"><small>tiefer</small><small>normal</small><small>höher</small></span></label>' +
+      '<div class="btns"><button class="btn main" data-v="vtest" data-tag="vtest">' + ic('play') + 'Probe hören</button><button class="btn" data-v="vreset">Zurücksetzen</button></div>' +
+      '<p class="sidenote">Gilt nur für dieses Gerät, weil jedes Handy andere Stimmen hat. Mehr Stimmen bekommst du in den Android-Einstellungen unter „Text-zu-Sprache“.</p></div>';
+  }
+  function openSettings() {
+    if (!canSpeak) { toast('Dein Browser kann leider nicht vorlesen', 'info'); return; }
+    stop(); CK.openOverlay(setHtml());
+    if (!voiceList().length) setTimeout(() => { if ($('.vset') && voiceList().length) { pickVoice(); CK.openOverlay(setHtml()); } }, 700);
+  }
+  const SAMPLE = 'Hallo! So klinge ich beim Vorlesen. Zwiebel in Würfel schneiden und in 2 Esslöffeln Öl 3 bis 4 Minuten glasig anschwitzen.';
+  document.addEventListener('input', e => {
+    if (e.target.id === 'vsrate') { store.set('voicerate', +e.target.value); $('#vsratev').textContent = nf(+e.target.value) + '×'; }
+    if (e.target.id === 'vspitch') { store.set('voicepitch', +e.target.value); $('#vspitchv').textContent = nf(+e.target.value); }
+  });
+  document.addEventListener('change', e => {
+    if (e.target.id === 'vsname') { store.set('voicename', e.target.value); pickVoice(); say(SAMPLE, { tag: 'vtest' }); }
+    if (e.target.id === 'vsrate' || e.target.id === 'vspitch') say(SAMPLE, { tag: 'vtest' });
+  });
 
   /* ---------- Rezept vorlesen ---------- */
   function recipeText() {
@@ -185,12 +217,16 @@
       if (on) say(cookText(), { tag: 'cook' }); else stop();
     }
     else if (v === 'mic') { e.preventDefault(); const inp = document.getElementById(b.dataset.f); if (!inp) return; if (rec || talk) { stopListen(); stop(); listening(false, inp); } else listen(inp); }
+    else if (v === 'vset') { e.preventDefault(); openSettings(); }
+    else if (v === 'vtest') { e.preventDefault(); if (speaking === 'vtest') stop(); else say(SAMPLE, { tag: 'vtest' }); }
+    else if (v === 'vreset') { e.preventDefault(); store.set('voicename', ''); store.set('voicerate', 1); store.set('voicepitch', 1); pickVoice(); CK.openOverlay(setHtml()); say(SAMPLE, { tag: 'vtest' }); }
     else if (v === 'autoread') { e.preventDefault(); const on = !store.get('voicechat', false); store.set('voicechat', on); markChat(); if (!on) stop(); toast(on ? 'Antworten werden vorgelesen' : 'Vorlesen aus', 'info'); }
   });
   // Seitenwechsel: Vorlesen und Zuhören beenden
   window.addEventListener('hashchange', () => { stopListen(); stop(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden) { stopListen(); } });
 
-  window.CKVOICE = { say, stop, clean, canSpeak, canListen: !!SR, cookBtn, cookStep, chatBtns, chatHead, markChat,
-    readBtn: () => canSpeak ? '<button class="btn small voicebtn" data-v="read" data-tag="recipe">' + ic('volume') + '<span>Vorlesen</span></button>' : '' };
+  window.CKVOICE = { openSettings, say, stop, clean, canSpeak, canListen: !!SR, cookBtn, cookStep, chatBtns, chatHead, markChat,
+    readBtn: () => canSpeak ? '<span class="vgroup"><button class="btn small voicebtn" data-v="read" data-tag="recipe">' + ic('volume') + '<span>Vorlesen</span></button><button class="iconbtn flat" data-v="vset" aria-label="Stimme und Tempo" title="Stimme und Tempo">' + ic('settings') + '</button></span>' : '',
+    setRow: () => canSpeak ? '<a href="#" class="mrow" data-v="vset"><span class="mic">' + ic('volume') + '</span><span><b>Vorlesen</b><small>Stimme und Tempo einstellen</small></span></a>' : '' };
 })();

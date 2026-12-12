@@ -148,7 +148,7 @@
       '<p class="keystate ' + (key ? 'ok' : '') + '">' + ic(key ? 'check' : 'info') + (key ? 'Schlüssel ist gespeichert.' : 'Noch kein Schlüssel gespeichert.') + '</p>' +
       '<p class="sidenote">Schlüssel holen: <a href="' + P.keyUrl + '" target="_blank" rel="noopener">' + P.keyHost + '</a>. ' + esc(P.note) + '</p>' +
       '<p class="sidenote">' + (c.provider === 'gemini' && store.get('aisync', false) ? 'Der Schlüssel wird in deinem privaten Daten-Repo auf GitHub mitgespeichert, damit deine anderen Geräte ihn automatisch bekommen. Er' : 'Der Schlüssel bleibt nur in diesem Browser und') + ' wird direkt an ' + (c.provider === 'gemini' ? 'Google' : 'Anthropic') + ' geschickt. Bei „Sichern“ wird er nicht mitgespeichert.</p>' +
-      '<button class="btn small" data-chat="clear" style="margin-top:6px">' + ic('trash') + 'Chat leeren</button>';
+      '<div class="btns" style="margin-top:6px"><button class="btn small" data-chat="clear">' + ic('trash') + 'Chat leeren</button>' + (window.CKVOICE && CKVOICE.canSpeak ? '<button class="btn small" data-v="vset">' + ic('volume') + 'Stimme und Tempo</button>' : '') + '</div>';
   }
 
   /* ---------- Senden ---------- */

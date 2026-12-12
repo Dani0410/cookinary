@@ -878,3 +878,10 @@
 .voicetog.on, .voiceic.on { background: var(--accent); color: #fff; border-color: transparent; }
 @media (max-width: 900px) { .voicetog span { display: none; } .voicetog { padding: 7px; } .cookhead .voicebtn span { display: none; } }
 .chatform { grid-template-columns: minmax(0, 1fr); }
+
+.vgroup { display: inline-flex; align-items: center; gap: 4px; }
+.vset select { width: 100%; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel2); color: var(--ink); font: inherit; font-weight: 600; }
+.vlab { display: flex; justify-content: space-between; } .vlab b { color: var(--ink); }
+.vset input[type=range] { width: 100%; accent-color: var(--accent); margin-top: 6px; }
+.vscale { display: flex; justify-content: space-between; color: var(--muted); font-weight: 500; }
+.vset .btns { margin: 14px 0 8px; }
