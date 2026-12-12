@@ -332,6 +332,7 @@
     }
     s += '</div>';
     const mq = TECHS.map(t => '<a href="#/technik/' + t.id + '">' + ic(t.icon) + esc(t.name) + '</a>').concat(rs.map(r => '<a href="#/r/' + encodeURIComponent(r.id) + '"><span class="dotg"></span>' + esc(r.title) + '</a>')).join('');
+    if (window.CKX) s += CKX.startBox();
     s += '<div class="sec"><div><h2>Kochwissen</h2><p class="seclead">Techniken und Rezepte auf einen Klick.</p></div><a href="#/grundlagen">Grundlagen →</a></div><div class="marquee"><div>' + mq + mq + '</div></div>';
     if (f.length) s += '<div class="sec"><h2>Deine Favoriten</h2><a href="#/rezepte?f=fav">Alle →</a></div><div class="row">' + rs.filter(r => f.includes(r.id)).map((r, i) => card(r, i)).join('') + '</div>';
     s += '<div class="sec"><h2>Alle Rezepte</h2><a href="#/rezepte">Zur Übersicht →</a></div><div class="row wide-row">' + rs.slice().reverse().map((r, i) => card(r, i, true)).join('') + '</div>';
@@ -359,7 +360,7 @@
     }
     list.sort(listState.sort === 'top' ? (a, b) => stars(b.id) - stars(a.id) || (b.created || 0) - (a.created || 0) : listState.sort === 'zeit' ? (a, b) => a.time - b.time : listState.sort === 'az' ? (a, b) => a.title.localeCompare(b.title, 'de') : (a, b) => (b.created || 0) - (a.created || 0));
     app.innerHTML = '<span class="eyebrow">Kochbuch</span><h1>Rezepte</h1><p class="lead">Alle deine Rezepte an einem Ort. Filtere nach Kategorie, suche nach Zutaten oder markiere Favoriten.</p>' +
-      '<div class="addrow"><input id="lq" type="search" placeholder="Nach Rezept oder Zutat suchen …" value="' + esc(listState.q) + '"><button class="btn" data-act="importrec" title="Rezepte aus einer Datei hinzufügen">' + ic('upload') + 'Import</button><a class="btn main" href="#/neu">' + ic('plus') + 'Neu</a></div>' +
+      '<div class="addrow"><input id="lq" type="search" placeholder="Nach Rezept oder Zutat suchen …" value="' + esc(listState.q) + '"><button class="btn" data-x="aiimp" title="Rezept per Foto, Link oder Text mit KI übernehmen">' + ic('camera') + 'Foto / Link</button><button class="btn" data-act="importrec" title="Rezepte aus einer Datei hinzufügen">' + ic('upload') + 'Import</button><a class="btn main" href="#/neu">' + ic('plus') + 'Neu</a></div>' +
       '<div class="chips">' + kinds.concat(tags.filter(t => !kinds.includes(t))).map(k => '<button class="chip' + (listState.kind === k ? ' on' : '') + '" data-act="kind" data-v="' + esc(k) + '">' + esc(k) + '</button>').join('') + '</div>' +
       '<div class="listbar"><p class="count">' + list.length + ' ' + (list.length === 1 ? 'Rezept' : 'Rezepte') + '</p><div class="seg small">' + [['neu', 'Neueste'], ['top', 'Beste'], ['zeit', 'Schnellste'], ['az', 'A–Z']].map(([v, l]) => '<button data-act="sort" data-v="' + v + '" class="' + (listState.sort === v ? 'on' : '') + '">' + l + '</button>').join('') + '</div></div>' +
       (list.length ? '<div class="grid">' + list.map((r, i) => card(r, i)).join('') + '</div>' : emptyBox(listState.kind === 'Favoriten' ? 'Noch keine Favoriten. Tippe auf das Herz bei einem Rezept.' : 'Keine Rezepte gefunden.', '<a class="btn main" href="#/neu">' + ic('plus') + 'Rezept hinzufügen</a><a class="btn" href="#/erstellen">' + ic('sparkles') + 'Mit KI erstellen</a>'));
@@ -402,6 +403,7 @@
       (st.min ? '<button class="btn small tbtn" style="margin-top:10px" data-act="timer" data-min="' + st.min + '" data-label="' + esc(r.title + ': ' + st.t) + '">' + ic('timer') + st.min + ' Min Timer</button>' : '') + '</div></div>').join('') + '</div>';
     if (r.tips && r.tips.length) s += '<div class="sec" style="margin-top:20px"><h2>Tipps</h2></div><div class="cards3">' + r.tips.map((t, i) => '<div class="box reveal" style="--i:' + i + '"><div class="day">' + ic('bulb') + 'Tipp</div><h3>' + esc(t.h) + '</h3><p class="swap">' + esc(t.p) + '</p></div>').join('') + '</div>';
     if (r.swaps && r.swaps.length) s += '<div class="sec"><h2>Varianten</h2></div><div class="cards3">' + r.swaps.map((t, i) => '<div class="box reveal" style="--i:' + i + '"><div class="day">' + ic('swap') + 'Variante</div><h3>' + esc(t.h) + '</h3><p class="swap">' + esc(t.p) + '</p></div>').join('') + '</div>';
+    if (window.CKX) s += CKX.recipeBox(r);
     const rn = store.get('rnotes', {})[r.id] || {};
     s += '<div class="sec"><div><h2>Meine Notizen</h2><p class="seclead">Wie war es? Was machst du beim nächsten Mal anders? Wird automatisch gespeichert und synchronisiert.</p></div></div>' +
       '<div class="lpanel rnotes"><div class="rstars" role="group" aria-label="Bewertung">' + [1, 2, 3, 4, 5].map(v => '<button data-act="rstar" data-id="' + esc(r.id) + '" data-v="' + v + '" class="' + (v <= (rn.s || 0) ? 'on' : '') + '" aria-label="' + v + ' Sterne">★</button>').join('') + '</div>' +
@@ -411,6 +413,7 @@
     if (techs.length) s += '<div class="sec"><div><h2>Verwendete Techniken</h2><p class="seclead">Tippe drauf, um sie zu lernen.</p></div></div><div class="techgrid">' + techs.map((t, i) => techCard(t, i)).join('') + '</div>';
     s += '<div class="btns" style="margin-top:40px">' + (isUser(r.id) ? '<a class="btn" href="#/neu/' + encodeURIComponent(r.id) + '">' + ic('edit') + 'Bearbeiten</a>' : '') +
       '<button class="btn" data-act="dup" data-id="' + esc(r.id) + '">' + ic('swap') + 'Als Kopie bearbeiten</button>' +
+      (/^ds-/.test(r.id) ? '' : '<button class="btn" data-x="share" data-id="' + esc(r.id) + '">' + ic('send') + 'Als Bild teilen</button>') +
       '<button class="btn" data-act="del" data-id="' + esc(r.id) + '">' + ic('trash') + (r.example ? 'Beispiel ausblenden' : 'Löschen') + '</button></div></div></div>';
     app.innerHTML = s;
     if (pantry.open) updateIngs(r);
@@ -695,7 +698,7 @@
     if (cook.i >= n) {
       const cols = ['#10b981', '#3b82f6', '#38bdf8', '#34d399', '#6366f1', '#22c55e', '#06b6d4', '#a7f3d0'];
       app.innerHTML = '<div class="donewrap"><div><div class="check"><svg viewBox="0 0 132 132"><circle cx="66" cy="66" r="60"/><path d="M42 68l16 16 32-34"/></svg>' +
-        cols.map((c, i) => '<i style="--c:' + c + ';--r:' + (i * 45) + 'deg"></i>').join('') + '</div><h1>Guten Appetit!</h1><p class="lead" style="margin:0 auto 22px">' + esc(r.title) + ' ist fertig.</p>' + (window.CKVORRAT ? CKVORRAT.usedBox(r) : '') +
+        cols.map((c, i) => '<i style="--c:' + c + ';--r:' + (i * 45) + 'deg"></i>').join('') + '</div><h1>Guten Appetit!</h1><p class="lead" style="margin:0 auto 22px">' + esc(r.title) + ' ist fertig.</p>' + (window.CKVORRAT ? CKVORRAT.usedBox(r) : '') + (window.CKX ? CKX.cookDoneBox(r) : '') +
         '<div class="btns" style="justify-content:center"><a class="btn main" href="#/r/' + encodeURIComponent(r.id) + '">Zurück zum Rezept</a><button class="btn" data-act="cookgo" data-i="0">Noch einmal</button></div></div></div>';
       cook.i = n; return;
     }

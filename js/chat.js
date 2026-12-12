@@ -395,7 +395,9 @@
   // Kurze KI-Anfrage für andere Seiten (z. B. Ersatz-Zutaten). Antwortet mit JSON.
   window.CKAI = {
     ready: () => !!getKey('gemini'),
-    async json(system, prompt) {
+    // opt: { image: {mime, data}, url: true (Gemini öffnet Links im Text), max: Tokens }
+    async json(system, prompt, opt) {
+      opt = opt || {};
       const c = cfg(), key = getKey('gemini'), model = (c.model.gemini || PROVIDERS.gemini.def).trim();
       if (!key) throw new Error('Kein Gemini-Schlüssel gespeichert.');
       let res;
@@ -404,8 +406,9 @@
           method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
           body: JSON.stringify({
             systemInstruction: { parts: [{ text: system }] },
-            contents: [{ role: 'user', parts: [{ text: prompt }] }],
-            generationConfig: { temperature: 0.6, maxOutputTokens: 2048, responseMimeType: 'application/json' }
+            contents: [{ role: 'user', parts: (opt.image ? [{ inline_data: { mime_type: opt.image.mime, data: opt.image.data } }] : []).concat([{ text: prompt }]) }],
+            tools: opt.url ? [{ url_context: {} }] : undefined,
+            generationConfig: Object.assign({ temperature: opt.image || opt.url ? 0.3 : 0.6, maxOutputTokens: opt.max || 2048 }, opt.url ? {} : { responseMimeType: 'application/json' })
           })
         });
       } catch (e) { throw new Error('Keine Verbindung zum Server. Bist du online?'); }
@@ -414,7 +417,7 @@
       const c0 = j.candidates && j.candidates[0];
       const text = c0 && c0.content ? (c0.content.parts || []).map(p => p.text || '').join('') : '';
       if (!text) throw new Error('Keine Antwort erhalten.');
-      const raw = (text.match(/[\[{][\s\S]*[\]}]/) || [text])[0];
+      const raw = (text.replace(/```(?:json)?/g, '').match(/[\[{][\s\S]*[\]}]/) || [text])[0];
       try { return JSON.parse(raw); } catch (e) {
         try { return JSON.parse(raw.replace(/(:\s*-?\d+),(\d+)/g, '$1.$2').replace(/,\s*([}\]])/g, '$1')); } catch (e2) { throw new Error('Die Antwort konnte nicht gelesen werden. Bitte nochmal versuchen.'); }
       }

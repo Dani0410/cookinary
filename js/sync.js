@@ -10,7 +10,7 @@
   const FILE = 'cookinary-daten.json';
   const API = 'https://api.github.com';
   // Diese Daten werden synchronisiert (alles andere bleibt pro Gerät)
-  const SYNC_KEYS = ['user', 'hidden', 'favs', 'shop', 'plan', 'portions', 'seeded', 'deleted', 'teig', 'vorrat', 'rnotes'];
+  const SYNC_KEYS = ['user', 'hidden', 'favs', 'shop', 'plan', 'portions', 'seeded', 'deleted', 'teig', 'vorrat', 'rnotes', 'cooklog', 'nutri'];
   const isSynced = k => SYNC_KEYS.includes(k) || /^off_/.test(k);
 
   // Eigene Einstellungen direkt im localStorage (lösen selbst keinen Sync aus)
@@ -268,7 +268,13 @@
       '<li><span><b>Privates Repository anlegen:</b> auf <a class="term" href="https://github.com/new" target="_blank" rel="noopener">github.com/new</a> den Namen <code>cookinary-daten</code> eintragen, <b>Private</b> wählen, „Create repository“.</span></li>' +
       '<li><span><b>Token erstellen:</b> auf <a class="term" href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com/settings/personal-access-tokens/new</a> einen Namen wie „Cookinary“ vergeben und die längste Laufzeit wählen. Bei „Repository access“ <b>Only select repositories</b> → <code>cookinary-daten</code>. Bei „Permissions“ → „Repository permissions“ <b>Contents: Read and write</b>. Dann „Generate token“ und den Token kopieren.</span></li>' +
       '<li><span><b>Hier eintragen:</b> Benutzername, Repository und Token – auf dem PC und auf dem Handy. Fertig.</span></li></ol>' +
-      '<p class="sidenote">Der Token darf nur dieses eine Repository lesen und schreiben, sonst nichts. Läuft er ab, erstellst du einfach einen neuen.</p></div></div>';
+      '<p class="sidenote">Der Token darf nur dieses eine Repository lesen und schreiben, sonst nichts. Läuft er ab, erstellst du einfach einen neuen.</p>' +
+      '<details class="synchelp"><summary>' + ic('info') + 'Ein weiteres Gerät verbinden (z. B. dein Handy)</summary><ol>' +
+      '<li>Öffne Cookinary am Handy und tippe unten auf <b>Mehr → Synchronisieren</b>.</li>' +
+      '<li>Trag denselben GitHub-Namen und dasselbe Repository ein' + (on ? ' (<b>' + esc(c.owner) + '</b> / <b>' + esc(c.repo) + '</b>)' : '') + '.</li>' +
+      '<li>Token einfügen: Hast du ihn im Passwort-Manager gespeichert (Google, iCloud-Schlüsselbund, Bitwarden …), schlägt das Handy ihn beim Tippen ins Feld vor. Sonst einen neuen Token auf github.com erstellen – mehrere Tokens für dasselbe Repo sind kein Problem.</li>' +
+      '<li><b>Verbinden</b> tippen. Ab dann synchronisiert das Handy automatisch – beim Öffnen, nach jeder Änderung und alle 30 Sekunden.</li>' +
+      '<li>Tipp: Im Browser-Menü <b>„Zum Startbildschirm“</b> wählen – dann startet Cookinary wie eine App und funktioniert auch offline.</li></ol></details></div></div>';
     if (!on) fillSaved();
   }
   // Im Passwort-Manager gespeicherten Token automatisch einfüllen (Chrome, Edge, Android)

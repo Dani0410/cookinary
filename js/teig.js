@@ -136,6 +136,34 @@
         now: { title: 'Test 2 – Poolish + Autolyse', status: 'geplant', date: '', change: 'Poolish am Vortag + Autolyse am Backtag. Mehl-Mischung mit 35 % Caputo Cuoco für mehr Elastizität. Salz 12 → 9–10 g, Stückgare 10–15 Min. länger, mehr Dampf. Die Stärke ist im Plan weggefallen.' }
       },
       recipes: ['banhmi']
+    },
+    {
+      id: 'sauerteig', name: 'Sauerteig', emoji: '🫙', unit: 'Laib', c1: '#a16207', c2: '#f59e0b',
+      desc: 'Brot nur mit Anstellgut, ohne Hefe – lange, kalte Gare über Nacht. Ein Laib aus 500 g Mehl, 72 % Hydratation.',
+      calc: Object.assign({}, CALC0, { method: 'direkt', pf: 0, ph: 0, flour: 500, n: 1, w: 970, hyd: 72, salt: 2, yeast: 0, extras: [{ n: 'Anstellgut (aktiv)', p: 20 }] }),
+      calcNote: 'Das Anstellgut (Starter mit 100 % Hydratation) steht unter „Weitere Zutaten“. Für mehr Säure mehr Anstellgut oder einen Teil Roggenmehl nehmen.',
+      plan: [
+        { h: 26, t: 'Anstellgut füttern', d: '1 Teil Starter mit je 5 Teilen Mehl und Wasser verrühren, z. B. 20 g + 100 g + 100 g. Warm stehen lassen, bis er sich verdoppelt hat (6–10 Std.).' },
+        { h: 18, t: 'Autolyse', d: 'Mehl und Wasser (ohne Salz, ein Schluck Wasser zurückhalten) grob verrühren und 45–60 Min. zugedeckt ruhen lassen.' },
+        { h: 17, t: 'Anstellgut einarbeiten', d: 'Aktives Anstellgut in den Teig drücken und gut einkneten. Nach 30 Min. Salz mit dem restlichen Wasser einarbeiten.' },
+        { h: 16.5, t: 'Dehnen & Falten', d: 'Vier Runden im Abstand von 30 Min.: Teig von allen Seiten hochziehen und über die Mitte legen.' },
+        { h: 14.5, t: 'Stockgare', d: 'Warm (24–26 °C) weitergehen lassen, bis der Teig um etwa die Hälfte gewachsen ist, gewölbt ist und Blasen zeigt.' },
+        { h: 12, t: 'Formen', d: 'Rund vorformen, 20 Min. entspannen lassen, dann straff zu Laib oder Wecken formen und mit der Naht nach oben ins bemehlte Gärkörbchen legen.' },
+        { h: 11.5, t: 'Kalte Gare', d: 'Zugedeckt 10–14 Std. in den Kühlschrank. Das bringt Geschmack und macht das Einschneiden leichter.' },
+        { h: 1, t: 'Ofen vorheizen', d: '250 °C Ober-/Unterhitze mit gusseisernem Topf oder Backstein, gut 45 Min.' },
+        { h: 0, t: 'Backen', d: 'Direkt aus dem Kühlschrank stürzen, einschneiden, 20 Min. mit Deckel (oder mit Dampf) backen, dann bei 230 °C noch 20–25 Min. ohne Deckel, bis die Kruste dunkel ist. Mindestens 1 Std. auskühlen lassen.' }
+      ],
+      know: [
+        { h: 'Starter ansetzen', p: 'Je 50 g Vollkornmehl (Roggen geht am leichtesten) und lauwarmes Wasser verrühren, locker zudecken. Jeden Tag die Hälfte wegnehmen und wieder mit 50 g Mehl und 50 g Wasser füttern. Nach 7–10 Tagen verdoppelt er sich zuverlässig in wenigen Stunden – dann ist er backbereit.' },
+        { h: 'Pflege', p: 'Im Kühlschrank reicht einmal pro Woche füttern. Vor dem Backen ein- bis zweimal bei Raumtemperatur auffrischen, damit er richtig aktiv ist. Flüssigkeit oben („Hooch“) zeigt Hunger – abgießen und füttern.' },
+        { h: 'Reif oder nicht?', p: 'Ein reifer Starter hat sich mindestens verdoppelt, ist gewölbt, voller Blasen und riecht angenehm säuerlich-joghurtig. Ein Teelöffel davon schwimmt im Wasser.' },
+        { h: 'Säure steuern', p: 'Wärmer (26–28 °C) und weicher geführt wird das Brot milder, kühler und fester geführt kräftiger und säuerlicher. Mehr Roggen bringt ebenfalls mehr Säure.' },
+        { h: 'Stockgare richtig lesen', p: 'Nicht nach Uhr, sondern nach Teig gehen: etwa +50 % Volumen, gewölbte Oberfläche, Blasen am Rand, der Teig wackelt beim Rütteln. Zu kurz ergibt eine dichte Krume mit großen Löchern oben, zu lang ein flaches Brot.' },
+        { h: 'Hohe Hydratation', p: 'Anfangen mit 68–72 %. Erst wenn das Formen sicher klappt, schrittweise mehr Wasser – mit nassen Händen arbeiten statt mit Mehl.' },
+        { h: 'Einschneiden', p: 'Mit einer Rasierklinge oder einem sehr scharfen Messer in einem flachen Winkel (etwa 30°) zügig einen tiefen Schnitt setzen – so bildet sich das „Ohr“.' }
+      ],
+      proc: { stages: [], now: { title: 'Erster Laib', status: 'geplant', date: '', change: 'Starter ansetzen und nach 7–10 Tagen das erste Brot backen.' } },
+      recipes: []
     }
   ];
 
