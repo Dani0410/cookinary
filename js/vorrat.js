@@ -148,6 +148,12 @@
   }
 
   window.CKVORRAT = {
+    // Für die Einkaufsliste: hast du diese Zutat laut Vorrat schon?
+    checker() {
+      const cat = catalog(), v = get(), have = new Set(v.have);
+      return n => { const ps = ingParts(n); return ps.length > 0 && ps.every(p => p.some(a => { const k = cat.canon(a.k); return have.has(k) || (v.basics && BASICS.includes(k)); })); };
+    },
+    always(n) { return ingParts(n).every(p => p.some(a => ALWAYS(a.k))); },
     // Beim Abhaken im Einkauf: gibt die neu gemerkten Schlüssel zurück
     add(names) { const cat = catalog(), v = get(), before = v.have.slice(); addNames(names, cat, v); put(v); return v.have.filter(k => !before.includes(k)); },
     remove(keys) { const v = get(); v.have = v.have.filter(k => !keys.includes(k)); put(v); },

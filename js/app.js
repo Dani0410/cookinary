@@ -182,9 +182,10 @@
   }
   // Teile einer Zutat: „Salz & Pfeffer“ = beides, „Reis oder Brot“ = eins davon
   const ingParts = n => String(n).split(/\s*&\s*/).map(p => p.split(/\s+oder\s+/i).map(x => ({ k: ingKey(x), n: x.replace(/\(.*?\)/g, '').replace(/,.*$/, '').trim() })).filter(a => a.k)).filter(p => p.length);
+  const stars = id => (store.get('rnotes', {})[id] || {}).s || 0;
   function card(r, i, wide) {
     return '<a class="card reveal' + (wide ? ' wide' : '') + '" style="--i:' + (i || 0) + '" href="#/r/' + encodeURIComponent(r.id) + '">' + ph(r) +
-      '<span class="pill">' + ic('clock') + fmtTime(r.time) + '</span>' +
+      '<span class="pill">' + ic('clock') + fmtTime(r.time) + '</span>' + (stars(r.id) ? '<span class="pill pstar">★ ' + stars(r.id) + '</span>' : '') +
       '<button class="heart' + (isFav(r.id) ? ' on' : '') + '" data-act="fav" data-id="' + esc(r.id) + '" aria-label="Favorit">' + ic('heart') + '</button>' +
       '<div class="cap"><div class="kind">' + esc(r.kind) + (r.example ? ' · Beispiel' : '') + '</div><h3>' + esc(r.title) + '</h3>' + (wide ? '<p>' + esc(r.desc) + '</p>' : '') + '</div></a>';
   }
@@ -291,6 +292,8 @@
     const mon = monday(new Date());
     const plan = store.get('plan', {});
     let s = '<h1 class="hello">' + hello + '! <span class="grad-text">Was kochen wir heute?</span></h1>';
+    const lastBk = Math.max(store.get('lastbackup', 0), store.get('bklater', 0) - 23 * 864e5), first = store.get('firstuse', 0) || (store.set('firstuse', Date.now()), Date.now());
+    if (Date.now() - Math.max(lastBk, first) > 30 * 864e5) s += '<div class="bkbanner">' + ic('download') + '<span><b>Zeit für eine Sicherung</b><small>' + (store.get('lastbackup', 0) ? 'Die letzte ist über einen Monat her.' : 'Du hast noch nie eine Sicherungsdatei gespeichert.') + ' Zusätzlich zur Sync – falls einmal etwas schiefgeht.</small></span><button class="btn main small" data-act="bkdo">Jetzt sichern</button><button class="btn small" data-act="bklater">Später</button></div>';
     if (heroR.length) {
       s += '<section class="hero">' + heroR.map((r, i) => '<div class="slide' + (i ? '' : ' on') + '">' + (pic(r) ? '<img ' + pic(r) + ' alt="">' : '<div class="slide-bg" style="--c1:' + esc(r.c1) + ';--c2:' + esc(r.c2) + '"><span>' + esc(r.emoji) + '</span></div>') +
         '<div class="slide-text"><span class="eyebrow">' + esc(r.kind) + ' · ' + fmtTime(r.time) + '</span><h1>' + esc(r.title) + '</h1><p>' + esc(r.desc) + '</p>' +
@@ -341,11 +344,11 @@
       const w = listState.q.toLowerCase();
       list = list.filter(r => (r.title + ' ' + r.desc + ' ' + (r.tags || []).join(' ') + ' ' + r.groups.flatMap(g => g.items.map(i => i.n)).join(' ')).toLowerCase().includes(w));
     }
-    list.sort(listState.sort === 'zeit' ? (a, b) => a.time - b.time : listState.sort === 'az' ? (a, b) => a.title.localeCompare(b.title, 'de') : (a, b) => (b.created || 0) - (a.created || 0));
+    list.sort(listState.sort === 'top' ? (a, b) => stars(b.id) - stars(a.id) || (b.created || 0) - (a.created || 0) : listState.sort === 'zeit' ? (a, b) => a.time - b.time : listState.sort === 'az' ? (a, b) => a.title.localeCompare(b.title, 'de') : (a, b) => (b.created || 0) - (a.created || 0));
     app.innerHTML = '<span class="eyebrow">Kochbuch</span><h1>Rezepte</h1><p class="lead">Alle deine Rezepte an einem Ort. Filtere nach Kategorie, suche nach Zutaten oder markiere Favoriten.</p>' +
       '<div class="addrow"><input id="lq" type="search" placeholder="Nach Rezept oder Zutat suchen …" value="' + esc(listState.q) + '"><button class="btn" data-act="importrec" title="Rezepte aus einer Datei hinzufügen">' + ic('upload') + 'Import</button><a class="btn main" href="#/neu">' + ic('plus') + 'Neu</a></div>' +
       '<div class="chips">' + kinds.concat(tags.filter(t => !kinds.includes(t))).map(k => '<button class="chip' + (listState.kind === k ? ' on' : '') + '" data-act="kind" data-v="' + esc(k) + '">' + esc(k) + '</button>').join('') + '</div>' +
-      '<div class="listbar"><p class="count">' + list.length + ' ' + (list.length === 1 ? 'Rezept' : 'Rezepte') + '</p><div class="seg small">' + [['neu', 'Neueste'], ['zeit', 'Schnellste'], ['az', 'A–Z']].map(([v, l]) => '<button data-act="sort" data-v="' + v + '" class="' + (listState.sort === v ? 'on' : '') + '">' + l + '</button>').join('') + '</div></div>' +
+      '<div class="listbar"><p class="count">' + list.length + ' ' + (list.length === 1 ? 'Rezept' : 'Rezepte') + '</p><div class="seg small">' + [['neu', 'Neueste'], ['top', 'Beste'], ['zeit', 'Schnellste'], ['az', 'A–Z']].map(([v, l]) => '<button data-act="sort" data-v="' + v + '" class="' + (listState.sort === v ? 'on' : '') + '">' + l + '</button>').join('') + '</div></div>' +
       (list.length ? '<div class="grid">' + list.map((r, i) => card(r, i)).join('') + '</div>' : emptyBox(listState.kind === 'Favoriten' ? 'Noch keine Favoriten. Tippe auf das Herz bei einem Rezept.' : 'Keine Rezepte gefunden.', '<a class="btn main" href="#/neu">' + ic('plus') + 'Rezept hinzufügen</a><a class="btn" href="#/erstellen">' + ic('sparkles') + 'Mit KI erstellen</a>'));
     const inp = $('#lq');
     inp.addEventListener('input', () => { listState.q = inp.value; clearTimeout(pageList.t); pageList.t = setTimeout(() => { rerender(); const i = $('#lq'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }, 250); });
@@ -386,6 +389,11 @@
       (st.min ? '<button class="btn small tbtn" style="margin-top:10px" data-act="timer" data-min="' + st.min + '" data-label="' + esc(r.title + ': ' + st.t) + '">' + ic('timer') + st.min + ' Min Timer</button>' : '') + '</div></div>').join('') + '</div>';
     if (r.tips && r.tips.length) s += '<div class="sec" style="margin-top:20px"><h2>Tipps</h2></div><div class="cards3">' + r.tips.map((t, i) => '<div class="box reveal" style="--i:' + i + '"><div class="day">' + ic('bulb') + 'Tipp</div><h3>' + esc(t.h) + '</h3><p class="swap">' + esc(t.p) + '</p></div>').join('') + '</div>';
     if (r.swaps && r.swaps.length) s += '<div class="sec"><h2>Varianten</h2></div><div class="cards3">' + r.swaps.map((t, i) => '<div class="box reveal" style="--i:' + i + '"><div class="day">' + ic('swap') + 'Variante</div><h3>' + esc(t.h) + '</h3><p class="swap">' + esc(t.p) + '</p></div>').join('') + '</div>';
+    const rn = store.get('rnotes', {})[r.id] || {};
+    s += '<div class="sec"><div><h2>Meine Notizen</h2><p class="seclead">Wie war es? Was machst du beim nächsten Mal anders? Wird automatisch gespeichert und synchronisiert.</p></div></div>' +
+      '<div class="lpanel rnotes"><div class="rstars" role="group" aria-label="Bewertung">' + [1, 2, 3, 4, 5].map(v => '<button data-act="rstar" data-id="' + esc(r.id) + '" data-v="' + v + '" class="' + (v <= (rn.s || 0) ? 'on' : '') + '" aria-label="' + v + ' Sterne">★</button>').join('') + '</div>' +
+      '<textarea id="rnote" data-id="' + esc(r.id) + '" rows="3" placeholder="z. B. Beim nächsten Mal weniger Salz, 5 Min. länger im Ofen …">' + esc(rn.t || '') + '</textarea>' +
+      (rn.u ? '<small class="rnsaved">Zuletzt geändert am ' + new Date(rn.u).toLocaleDateString('de-AT') + '</small>' : '') + '</div>';
     const techs = (r.techs || []).map(t => TECHS.find(x => x.id === t)).filter(Boolean);
     if (techs.length) s += '<div class="sec"><div><h2>Verwendete Techniken</h2><p class="seclead">Tippe drauf, um sie zu lernen.</p></div></div><div class="techgrid">' + techs.map((t, i) => techCard(t, i)).join('') + '</div>';
     s += '<div class="btns" style="margin-top:40px">' + (isUser(r.id) ? '<a class="btn" href="#/neu/' + encodeURIComponent(r.id) + '">' + ic('edit') + 'Bearbeiten</a>' : '') +
@@ -606,6 +614,11 @@
   }
   const limName = (r, k) => { const [gi, ii] = k.split('-').map(Number); return r.groups[gi].items[ii].n; };
   document.addEventListener('input', e => {
+    if (e.target.id === 'rnote') {
+      const t = e.target, id = t.dataset.id; clearTimeout(t._t);
+      t._t = setTimeout(() => { const all = store.get('rnotes', {}), x = all[id] || {}; x.t = t.value.slice(0, 4000); x.u = Date.now(); if (!x.t && !x.s) delete all[id]; else all[id] = x; store.set('rnotes', all); }, 500);
+      return;
+    }
     const inp = e.target.closest && e.target.closest('.have input');
     if (!inp) return;
     const r = getR(curPath()[1]); if (!r || pantry.id !== r.id) return;
@@ -735,18 +748,36 @@
   }
 
   /* ---------- Einkaufsliste ---------- */
+  // kg → g und l → ml, damit „1 kg“ und „500 g“ Mehl zusammengezählt werden
+  const BASEU = { kg: ['g', 1000], l: ['ml', 1000], liter: ['ml', 1000], cl: ['ml', 10], dl: ['ml', 100] };
   function addToShop(items, from) {
     const list = store.get('shop', []);
     let added = 0;
     items.forEach(it => {
-      const key = (it.n + '|' + it.u).toLowerCase();
+      if (window.CKVORRAT && CKVORRAT.always(it.n)) return; // Wasser, „nach Wunsch“
+      let q = it.q, u = String(it.u || '');
+      const b = BASEU[u.toLowerCase()]; if (b && q != null) { q *= b[1]; u = b[0]; }
+      const key = (it.n + '|' + u).toLowerCase();
       const ex = list.find(x => !x.done && (x.n + '|' + x.u).toLowerCase() === key);
-      if (ex && ex.q != null && it.q != null) ex.q += it.q;
-      else if (!ex) { list.push({ id: Date.now() + Math.random(), n: it.n, q: it.q, u: it.u || '', cat: it.cat || guessCat(it.n), done: false, from: from || '' }); }
+      if (ex) {
+        if (ex.q != null && q != null) ex.q += q;
+        if (from && !(ex.from || '').split(' · ').includes(from)) ex.from = ex.from ? ex.from + ' · ' + from : from;
+      } else list.push({ id: Date.now() + Math.random(), n: it.n, q, u, cat: it.cat || guessCat(it.n), done: false, from: from || '' });
       added++;
     });
     store.set('shop', list);
     return added;
+  }
+  // Zutaten aller geplanten (nicht erledigten) Gerichte einer Woche
+  function weekToShop(day) {
+    const p = store.get('plan', {}), start = monday(fromIso(day)); let n = 0, dishes = 0;
+    for (let i = 0; i < 7; i++) (p[iso(addDays(start, i))] || []).forEach(x => {
+      const r = x.k === 'r' && !x.done && getR(x.id); if (!r) return;
+      const f = portions(r.id) / r.serves; dishes++;
+      n += addToShop(r.groups.flatMap(g => g.items.map(it => ({ ...it, q: it.q == null ? null : it.q * f }))), r.title);
+    });
+    toast(n ? n + ' Zutaten aus ' + dishes + (dishes === 1 ? ' Gericht' : ' Gerichten') + ' auf der Einkaufsliste' : 'Für diese Woche ist kein Gericht geplant', 'cart');
+    return n;
   }
   let shopView = store.get('shopview', 'cat');
   function pageShop() {
@@ -754,11 +785,16 @@
     const done = list.filter(x => x.done).length;
     let s = '<span class="eyebrow">Einkaufen</span><h1>Einkaufsliste</h1><p class="lead">Zutaten aus Rezepten landen hier automatisch, sortiert nach Bereichen im Laden. Gleiche Zutaten werden zusammengezählt.</p>' +
       '<form class="addrow" data-form="shopadd"><input id="shopin" placeholder="z. B. 500 g Mehl" autocomplete="off"><button class="btn main" type="submit">' + ic('plus') + 'Hinzufügen</button></form>';
-    if (!list.length) { app.innerHTML = s + emptyBox('Die Liste ist leer. Füge oben etwas hinzu oder übernimm die Zutaten eines Rezepts.', '<a class="btn" href="#/rezepte">Zu den Rezepten</a>'); return; }
+    const weekBtn = '<button class="btn" data-act="shopweek">' + ic('calendar') + 'Wochenplan übernehmen</button>';
+    if (!list.length) { app.innerHTML = s + emptyBox('Die Liste ist leer. Füge oben etwas hinzu, übernimm die Zutaten eines Rezepts oder deinen Wochenplan.', '<a class="btn" href="#/rezepte">Zu den Rezepten</a>' + weekBtn); return; }
+    const has = window.CKVORRAT ? CKVORRAT.checker() : () => false;
+    list.forEach(x => { x._inv = !x.done && has(x.n); });
+    const inv = list.filter(x => x._inv).length;
     s += '<div class="listbar"><p class="count">' + done + ' von ' + list.length + ' erledigt</p><div class="btns"><div class="seg small"><button data-act="shopview" data-v="cat" class="' + (shopView === 'cat' ? 'on' : '') + '">Nach Bereich</button><button data-act="shopview" data-v="list" class="' + (shopView === 'list' ? 'on' : '') + '">Liste</button></div>' +
-      '<button class="btn small" data-act="shopclean">Erledigte entfernen</button><button class="btn small" data-act="shopclear">Alles löschen</button></div></div>' +
-      '<div class="bar" style="max-width:none"><i style="width:' + (done / list.length * 100) + '%"></i></div>';
-    const li = x => '<label class="li' + (x.done ? ' done' : '') + '"><input type="checkbox" data-act="shopchk" data-id="' + x.id + '"' + (x.done ? ' checked' : '') + '><span class="txt">' + esc(x.n) + (x.from ? '<small class="from">' + esc(x.from) + '</small>' : '') + '</span><span class="amt">' + esc(fmtQ(x.q, x.u)) + ' ' + esc(x.u) + '</span><button class="x" data-act="shopdel" data-id="' + x.id + '" aria-label="Entfernen">×</button></label>';
+      '<button class="btn small" data-act="shopweekb">' + ic('calendar') + 'Woche</button><button class="btn small" data-act="shopclean">Erledigte entfernen</button><button class="btn small" data-act="shopclear">Alles löschen</button></div></div>' +
+      '<div class="bar" style="max-width:none"><i style="width:' + (done / list.length * 100) + '%"></i></div>' +
+      (inv ? '<div class="shopinv">' + ic('check') + '<span><b>' + inv + (inv === 1 ? ' Zutat hast du' : ' Zutaten hast du') + ' laut Vorrat schon.</b> Sie sind unten markiert – prüf kurz, ob die Menge reicht.</span><button class="btn small" data-act="shopinv">Vorhandenes abhaken</button></div>' : '');
+    const li = x => '<label class="li' + (x.done ? ' done' : '') + (x._inv ? ' inv' : '') + '"><input type="checkbox" data-act="shopchk" data-id="' + x.id + '"' + (x.done ? ' checked' : '') + '><span class="txt">' + esc(x.n) + (x._inv ? '<em class="invtag">im Vorrat</em>' : '') + (x.from ? '<small class="from">' + esc(x.from) + '</small>' : '') + '</span><span class="amt">' + esc(fmtQ(x.q, x.u)) + ' ' + esc(x.u) + '</span><button class="x" data-act="shopdel" data-id="' + x.id + '" aria-label="Entfernen">×</button></label>';
     if (shopView === 'cat') {
       s += '<div class="groc" style="margin-top:16px">' + Object.keys(SHOP_CATS).filter(c => list.some(x => x.cat === c)).map(c => {
         const xs = list.filter(x => x.cat === c).sort((a, b) => a.done - b.done);
@@ -1079,8 +1115,8 @@
         '<button type="button" class="btn" data-a="0">' + esc(opt.cancel || 'Abbrechen') + '</button>' +
         '<button type="button" class="btn main' + (danger ? ' danger' : '') + '" data-a="1">' + esc(opt.ok || 'OK') + '</button></div></div>';
       const done = v => { document.removeEventListener('keydown', key, true); w.remove(); if (prev && prev.focus) try { prev.focus(); } catch (e) { } res(v); };
-      const key = ev => { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); done(false); } };
-      w.addEventListener('click', ev => { ev.stopPropagation(); const b = ev.target.closest('[data-a]'); if (b) done(b.dataset.a === '1'); else if (ev.target.classList.contains('ckask-bg')) done(false); });
+      const key = ev => { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); done(opt.dismiss ? null : false); } };
+      w.addEventListener('click', ev => { ev.stopPropagation(); const b = ev.target.closest('[data-a]'); if (b) done(b.dataset.a === '1'); else if (ev.target.classList.contains('ckask-bg')) done(opt.dismiss ? null : false); });
       document.addEventListener('keydown', key, true);
       document.body.appendChild(w);
       w.querySelector('[data-a="1"]').focus();
@@ -1094,7 +1130,7 @@
     for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('ck_') && !k.startsWith('ck_key')) data[k] = localStorage.getItem(k); }
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([JSON.stringify({ app: 'cookinary', v: 1, data }, null, 1)], { type: 'application/json' }));
-    a.download = 'cookinary-sicherung-' + todayIso() + '.json'; a.click();
+    a.download = 'cookinary-sicherung-' + todayIso() + '.json'; a.click(); store.set('lastbackup', Date.now());
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     toast('Sicherung heruntergeladen', 'download');
   }
@@ -1241,14 +1277,21 @@
       pview() { planView = el.dataset.v; store.set('planview', planView); rerender(); },
       plandone() { const p = store.get('plan', {}); const x = (p[el.dataset.day] || [])[+el.dataset.i]; if (x) x.done = el.checked; store.set('plan', p); rerender(); },
       plandel() { const p = store.get('plan', {}); (p[el.dataset.day] || []).splice(+el.dataset.i, 1); if (!p[el.dataset.day].length) delete p[el.dataset.day]; store.set('plan', p); rerender(); },
-      weekshop() {
-        const p = store.get('plan', {}), start = monday(fromIso(planSel)); let n = 0;
-        for (let i = 0; i < 7; i++) (p[iso(addDays(start, i))] || []).forEach(x => {
-          const r = x.k === 'r' && !x.done && getR(x.id); if (!r) return;
-          const f = portions(r.id) / r.serves; n += addToShop(r.groups.flatMap(g => g.items.map(it => ({ ...it, q: it.q == null ? null : it.q * f }))), r.title);
-        });
-        toast(n ? n + ' Zutaten auf der Einkaufsliste' : 'Diese Woche ist kein Gericht geplant', 'cart');
+      weekshop() { weekToShop(planSel); },
+      shopweek() { if (weekToShop(todayIso())) rerender(); },
+      async shopweekb() {
+        const nx = iso(addDays(monday(new Date()), 7));
+        const w = await ask('Welche Woche übernehmen?', { ok: 'Nächste Woche', cancel: 'Diese Woche', danger: false, dismiss: true });
+        if (w == null) return; if (weekToShop(w ? nx : todayIso())) rerender();
       },
+      shopinv() {
+        const l = store.get('shop', []), has = CKVORRAT.checker(); let n = 0;
+        l.forEach(x => { if (!x.done && has(x.n)) { x.done = true; n++; } });
+        store.set('shop', l); rerender(); toast(n + ' abgehakt', 'check');
+      },
+      rstar() { const id2 = el.dataset.id, v = +el.dataset.v, all = store.get('rnotes', {}), x = all[id2] || {}; x.s = x.s === v ? 0 : v; x.u = Date.now(); all[id2] = x; store.set('rnotes', all); $$('.rstars button').forEach((b, i) => b.classList.toggle('on', i < x.s)); },
+      bkdo() { e.preventDefault(); exportData(); const b = $('.bkbanner'); if (b) b.remove(); },
+      bklater() { store.set('bklater', Date.now()); const b = $('.bkbanner'); if (b) b.remove(); },
       zutat() { openZutat(el.dataset.v); },
       spice() { openSpice(el.dataset.v); },
       sfam() { learn.sfam = el.dataset.v; $('#spgrid').innerHTML = spiceGrid(); $$('.spfam .chip').forEach(c => c.classList.toggle('on', c.dataset.v === learn.sfam)); },
@@ -1321,6 +1364,8 @@
     new MutationObserver(() => { if (!hq) hq = requestAnimationFrame(fill); }).observe(document.body, { childList: true, subtree: true });
     setTimeout(fill, 0);
   }
+  // Offline-Speicher (sw.js): Cookinary öffnet auch ohne Internet
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => { });
   // Neue Version online? Dann einmal frisch laden (GitHub Pages hält index.html bis zu 10 Min. im Cache)
   {
     const mine = ((document.querySelector('script[src*="js/app.js"]') || {}).src || '').match(/[?&]v=(\w+)/);

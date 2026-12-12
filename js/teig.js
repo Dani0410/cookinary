@@ -14,7 +14,7 @@
     poolish: { name: 'Poolish', pf: 30, ph: 100, pre: 'Poolish', main: 'Hauptteig' },
     direkt: { name: 'Direkt', pf: 0, ph: 0, pre: '', main: 'Teig' }
   };
-  const CALC0 = { mode: 'mehl', flour: 1000, n: 6, w: 270, hyd: 63, salt: 2.5, yeast: 0.1, ytype: 'trocken', method: 'biga', pf: 100, ph: 46, yp: 100 };
+  const CALC0 = { mode: 'mehl', flour: 1000, n: 6, w: 270, hyd: 63, salt: 2.5, yeast: 0.1, ytype: 'trocken', method: 'biga', pf: 100, ph: 46, yp: 100, liq: 'Wasser', extras: [] };
 
   /* ---------- Start-Ordner ---------- */
   const SEED = [
@@ -203,21 +203,26 @@
   function calcCfg(d) {
     let local = store.get('teigcalc_' + d.id, null);
     if (!local && d.id === 'biga') local = store.get('teigcalc', null); // alter Stand
-    return Object.assign({}, CALC0, d.calc || {}, local || {});
+    const c = Object.assign({}, CALC0, d.calc || {}, local || {});
+    c.extras = (Array.isArray(c.extras) ? c.extras : []).map(x => Object.assign({}, x));
+    return c;
   }
+  // Weitere Zutaten (Ei, Butter, Zucker …) in % vom Mehl
+  const exSum = c => (c.extras || []).reduce((s, x) => s + (num(x.p, 0) > 0 ? num(x.p, 0) : 0), 0) / 100;
 
   /* ---------- Rechnen ---------- */
   function calc(c) {
     const hyd = c.hyd / 100, salt = c.salt / 100, yeast = c.yeast / 100;
-    const f = 1 + hyd + salt + yeast;
+    const f = 1 + hyd + salt + yeast + exSum(c);
     const flour = c.mode === 'ballen' ? (c.n * c.w) / f : c.flour;
     const total = flour * f;
     const m = METHODS[c.method] || METHODS.biga;
     const pf = c.method === 'direkt' ? 0 : Math.min(100, Math.max(0, c.pf)) / 100, ph = c.ph / 100;
     const preFlour = flour * pf, preWater = preFlour * ph, water = flour * hyd;
-    const balls = c.mode === 'ballen' ? c.n : Math.floor(total / c.w);
+    const balls = c.mode === 'ballen' ? c.n : Math.floor(total / c.w + 0.03);
     const yAll = flour * yeast, preYeast = c.method === 'direkt' ? 0 : yAll * Math.min(100, Math.max(0, c.yp == null ? 100 : c.yp)) / 100;
-    return { m, flour, total, water, salt: flour * salt, yeast: yAll, preYeast, mainYeast: yAll - preYeast, preFlour, preWater, mainFlour: flour - preFlour, mainWater: water - preWater, balls, rest: c.mode === 'ballen' ? 0 : total - balls * c.w };
+    const ex = (c.extras || []).filter(x => x.n && num(x.p, 0) > 0).map(x => Object.assign({}, x, { g: flour * num(x.p, 0) / 100 }));
+    return { m, ex, flour, total, water, salt: flour * salt, yeast: yAll, preYeast, mainYeast: yAll - preYeast, preFlour, preWater, mainFlour: flour - preFlour, mainWater: water - preWater, balls, rest: c.mode === 'ballen' ? 0 : total - balls * c.w };
   }
   const g = v => nf(Math.round(v)) + ' g';
   const gy = v => (v < 10 ? nf(Math.round(v * 10) / 10, 1) : nf(Math.round(v))) + ' g';
@@ -232,9 +237,11 @@
       s += '<div class="tgroup"><h4>' + esc(r.m.pre) + '</h4>' + row('Mehl', g(r.preFlour), nf(c.pf) + ' % der Mehlmenge') +
         row('Wasser', g(r.preWater), (c.method === 'biga' ? 'kalt · ' : '') + nf(c.ph) + ' % Hydratation') + row(yName(c), gy(r.preYeast), r.mainYeast < 0.05 ? 'die ganze Hefe' : nf(c.yp) + ' % der Hefe') + '</div>';
     }
+    const liq = c.liq || 'Wasser';
     s += '<div class="tgroup"><h4>' + esc(r.m.main) + '</h4>' + (r.mainFlour >= 0.5 ? row(c.method === 'direkt' ? 'Mehl' : 'Restmehl', g(r.mainFlour)) : '') +
-      row(c.method === 'direkt' ? 'Wasser' : 'Restwasser', g(r.mainWater), c.method === 'biga' ? 'eiskalt' : '') +
-      (c.method === 'direkt' ? row(yName(c), gy(r.yeast)) : r.mainYeast >= 0.05 ? row(yName(c), gy(r.mainYeast), 'restliche Hefe') : '') + row('Salz', g(r.salt), nf(c.salt, 1) + ' %') + '</div>';
+      (r.mainWater >= 0.5 || r.mainWater < 0 ? row(c.method === 'direkt' ? esc(liq) : 'Rest-' + esc(liq.toLowerCase()), g(r.mainWater), c.method === 'biga' ? 'eiskalt' : nf(c.hyd, 1) + ' %') : '') +
+      (c.method === 'direkt' ? (r.yeast > 0 ? row(yName(c), gy(r.yeast)) : '') : r.mainYeast >= 0.05 ? row(yName(c), gy(r.mainYeast), 'restliche Hefe') : '') + (r.salt > 0 ? row('Salz', g(r.salt), nf(c.salt, 1) + ' %') : '') + '</div>';
+    if (r.ex.length) s += '<div class="tgroup"><h4>Weitere Zutaten</h4>' + r.ex.map(x => row(esc(x.n), g(x.g) + (x.pc ? ' <small class="tpc">≈ ' + nf(Math.max(1, Math.round(x.g / x.pc))) + ' Stk</small>' : ''), nf(num(x.p, 0), 1) + ' %')).join('') + '</div>';
     if (d.calcNote) s += '<p class="sidenote">' + esc(d.calcNote) + '</p>';
     if (r.mainWater < 0) s += '<p class="syncerr">' + ic('info') + 'Im Vorteig ist schon mehr Wasser als im ganzen Teig. Vorteig-Anteil oder -Hydratation verringern.</p>';
     return s;
@@ -246,7 +253,8 @@
     return '<div class="seg small">' + opts.map(([val, l]) => '<button type="button" data-tg="set" data-k="' + k + '" data-v="' + val + '" class="' + (v === val ? 'on' : '') + '">' + l + '</button>').join('') + '</div>';
   }
   const KEYS = ['mode', 'flour', 'n', 'w', 'hyd', 'salt', 'yeast', 'ytype', 'method', 'pf', 'ph', 'yp'];
-  const sameCalc = (a, b) => KEYS.every(k => String(a[k]) === String(b[k]));
+  const exStr = c => JSON.stringify((c.extras || []).map(x => [x.n || '', String(x.p == null ? '' : x.p)]));
+  const sameCalc = (a, b) => KEYS.every(k => String(a[k]) === String(b[k])) && (a.liq || 'Wasser') === (b.liq || 'Wasser') && exStr(a) === exStr(b);
   function tabRechner(d) {
     const c = calcCfg(d), std = Object.assign({}, CALC0, d.calc || {});
     return '<div class="tcalc"><div class="lpanel">' +
@@ -255,6 +263,10 @@
       field('hyd', 'Hydratation', c.hyd, 0.5, '%') + field('salt', 'Salz', c.salt, 0.1, '%') + '</div>' +
       '<span class="tp-l">Hefe</span>' + seg('ytype', [['trocken', 'Trockenhefe'], ['frisch', 'Frischhefe']], c.ytype) +
       '<div class="fgrid tf">' + field('yeast', 'Hefe (vom Mehl)', c.yeast, 0.01, '%') + '</div>' +
+      '<span class="tp-l">Flüssigkeit</span>' + seg('liq', [['Wasser', 'Wasser'], ['Milch', 'Milch']], c.liq || 'Wasser') +
+      '<span class="tp-l">Weitere Zutaten <small>in % vom Mehl</small></span><div class="txlist">' + (c.extras || []).map((x, i) =>
+        '<div class="txrow"><input data-tx="n" data-i="' + i + '" value="' + esc(x.n || '') + '" placeholder="z. B. Butter" aria-label="Zutat"><span class="tin"><input type="number" inputmode="decimal" step="0.5" min="0" data-tx="p" data-i="' + i + '" value="' + esc(x.p == null ? '' : x.p) + '" aria-label="Prozent vom Mehl"><em>%</em></span><button type="button" class="x" data-tg="xrm" data-i="' + i + '" aria-label="Entfernen">×</button></div>').join('') +
+      '<button type="button" class="btn small" data-tg="xadd">' + ic('plus') + 'Zutat</button></div>' +
       '<span class="tp-l">Methode</span>' + seg('method', [['biga', 'Biga'], ['poolish', 'Poolish'], ['direkt', 'Direkt']], c.method) +
       (c.method !== 'direkt' ? '<div class="fgrid tf">' + field('pf', 'Mehl im Vorteig', c.pf, 5, '%') + field('ph', 'Vorteig-Hydratation', c.ph, 1, '%') + field('yp', 'Hefe im Vorteig', c.yp == null ? 100 : c.yp, 5, '%') + '</div>' : '') +
       '<div class="btns tbtns" id="tstd">' + stdButtons(c, std) + '</div></div>' +
@@ -301,6 +313,39 @@
     document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
     toast(list.length + ' Termine als Kalenderdatei – öffnen, um sie zu übernehmen', 'calendar');
   }
+  // Erinnerungen direkt von Cookinary (nur auf diesem Gerät, solange die App offen ist)
+  const rems = () => store.get('teigrem', []).filter(x => x.at > Date.now() - 6e5);
+  const remOn = d => rems().some(x => x.dough === d.id);
+  function remBtn(d) {
+    if (!('Notification' in window)) return '';
+    return remOn(d) ? '<button class="btn on" data-tg="remoff">' + ic('check') + 'Erinnerungen an – ausschalten</button>'
+      : '<button class="btn" data-tg="remon">' + ic('timer') + 'Hier erinnern</button>';
+  }
+  async function remStart(d) {
+    let p = Notification.permission;
+    if (p === 'default') p = await Notification.requestPermission();
+    if (p !== 'granted') return toast('Benachrichtigungen sind für Cookinary blockiert – in den Browser-Einstellungen erlauben, oder den Kalender nehmen', 'info');
+    const list = schedule(d).filter(s => s.at > Date.now());
+    if (!list.length) return toast('Der Termin liegt in der Vergangenheit', 'info');
+    store.set('teigrem', rems().filter(x => x.dough !== d.id).concat(list.map((s, i) => ({ id: d.id + '-' + s.at.getTime() + '-' + i, dough: d.id, at: s.at.getTime(), t: d.emoji + ' ' + s.t, b: (s.d || '') + ' · ' + d.name }))));
+    toast(list.length + ' Erinnerungen gestellt. Sie kommen, solange Cookinary offen ist – am Handy ist der Kalender zuverlässiger.', 'timer');
+    render();
+  }
+  async function remFire(x) {
+    const opt = { body: x.b, tag: x.id, data: { url: '#/teig/' + encodeURIComponent(x.dough) + '?t=zeitplan' }, icon: 'img/icon-192.png', badge: 'img/icon-192.png', requireInteraction: true };
+    try { const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration(); if (reg) await reg.showNotification(x.t, opt); else new Notification(x.t, opt); } catch (e) { }
+    toast(x.t, 'timer');
+  }
+  function remTick() {
+    const all = store.get('teigrem', []); if (!all.length) return;
+    const now = Date.now(), due = all.filter(x => x.at <= now);
+    if (!due.length) return;
+    due.filter(x => x.at > now - 15 * 60e3 && 'Notification' in window && Notification.permission === 'granted').forEach(remFire);
+    store.set('teigrem', all.filter(x => x.at > now));
+    if (onTeig() && cur) render();
+  }
+  setInterval(remTick, 20e3); setTimeout(remTick, 3000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') remTick(); });
   function tabZeitplan(d) {
     if (!(d.plan || []).length) return '<div class="empty">Für ' + esc(d.name) + ' gibt es noch keinen Zeitplan.<div class="btns" style="justify-content:center;margin-top:14px"><button class="btn main" data-tg="editd">' + ic('edit') + 'Schritte hinzufügen</button></div></div>';
     const b = bakeDate(d), list = schedule(d), now = Date.now();
@@ -309,7 +354,7 @@
     return '<div class="tplan"><div class="lpanel"><label class="f">Wann willst du backen?<input type="datetime-local" id="tbake" value="' + toLocalInput(b) + '"></label>' +
       '<p class="sidenote">Gerechnet nach deinem Zeitplan für ' + esc(d.name) + ' – rund ' + nf(lead(d), 1) + ' Stunden vorher geht es los.</p>' +
       (late ? '<p class="syncerr">' + ic('info') + 'Für diesen Termin hättest du schon anfangen müssen. Wähle einen späteren Backtermin.</p>' : '') +
-      '<div class="btns"><button class="btn main" data-tg="plan">' + ic('calendar') + 'In den Wochenplaner eintragen</button><button class="btn" data-tg="ics">' + ic('download') + 'In den Kalender (mit Erinnerung)</button><button class="btn small" data-tg="editd">' + ic('edit') + 'Schritte ändern</button></div></div>' +
+      '<div class="btns"><button class="btn main" data-tg="plan">' + ic('calendar') + 'In den Wochenplaner eintragen</button><button class="btn" data-tg="ics">' + ic('download') + 'In den Kalender (mit Erinnerung)</button>' + remBtn(d) + '<button class="btn small" data-tg="editd">' + ic('edit') + 'Schritte ändern</button></div></div>' +
       '<ol class="ttl">' + list.map(s => '<li class="' + (s.at < now ? 'past' : s === next ? 'next' : '') + '"><span class="ttime"><b>' + WDS[s.at.getDay()] + ' ' + hm(s.at) + '</b><small>' + s.at.getDate() + '.' + (s.at.getMonth() + 1) + '.</small></span>' +
         '<span class="tdot"></span><span class="ttext"><b>' + esc(s.t) + (s === next ? ' <em>als Nächstes</em>' : '') + '</b><small>' + esc(s.d) + '</small></span></li>').join('') + '</ol></div>';
   }
@@ -623,6 +668,7 @@
     KEYS.forEach(k => { if (f.has('c_' + k)) c[k] = ['method', 'ytype'].includes(k) ? String(f.get('c_' + k)) : num(f.get('c_' + k), CALC0[k]); });
     if (c.method !== 'direkt' && !(c.pf > 0)) { c.pf = METHODS[c.method].pf; c.ph = METHODS[c.method].ph; }
     c.mode = (old && old.calc && old.calc.mode) || 'mehl'; c.n = (old && old.calc && old.calc.n) || CALC0.n;
+    c.liq = (old && old.calc && old.calc.liq) || 'Wasser'; c.extras = (old && old.calc && Array.isArray(old.calc.extras)) ? old.calc.extras : [];
     const plan = $$('#prows .prow').map(r => ({ h: num($('[data-p="h"]', r).value, 0), t: $('[data-p="t"]', r).value.trim(), d: $('[data-p="d"]', r).value.trim() })).filter(s => s.t);
     const know = $$('#krows .krow').map(r => ({ h: $('[data-k="h"]', r).value.trim() || 'Notiz', p: $('[data-k="p"]', r).value.trim() })).filter(k => k.p);
     const pal = [['#22c55e', '#0ea5e9'], ['#2dd4bf', '#3b82f6'], ['#06b6d4', '#6366f1'], ['#f59e0b', '#ef4444'], ['#10b981', '#1d4ed8']][Math.floor(Math.random() * 5)];
@@ -689,12 +735,22 @@
       if (k === 'mode' && c.mode !== v) { const r = calc(c); if (v === 'ballen') c.n = Math.max(1, r.balls); else c.flour = Math.round(r.flour / 10) * 10; }
       c[k] = v; store.set('teigcalc_' + d.id, c); render();
     }
+    else if ((a === 'xadd' || a === 'xrm') && d) {
+      const c = calcCfg(d);
+      if (a === 'xadd') c.extras.push({ n: '', p: 10 }); else c.extras.splice(+el.dataset.i, 1);
+      store.set('teigcalc_' + d.id, c); render();
+      if (a === 'xadd') { const ins = $$('[data-tx="n"]'); if (ins.length) ins[ins.length - 1].focus(); }
+    }
     else if (a === 'reset' && d) { store.set('teigcalc_' + d.id, null); if (d.id === 'biga') store.set('teigcalc', null); render(); toast('Zurückgesetzt'); }
-    else if (a === 'setstd' && d) { const c = calcCfg(d); d.calc = Object.assign({}, c); saveDough(d); store.set('teigcalc_' + d.id, null); render(); toast('Als Standard gespeichert'); }
+    else if (a === 'setstd' && d) { const c = calcCfg(d); c.extras = c.extras.filter(x => x.n); d.calc = Object.assign({}, c); saveDough(d); store.set('teigcalc_' + d.id, null); render(); toast('Als Standard gespeichert'); }
     else if (a === 'shop' && d) {
       const c = calcCfg(d), r = calc(c);
-      addToShop([{ n: 'Mehl', q: Math.round(r.flour), u: 'g', cat: 'brot' }, { n: yName(c), q: Math.round(r.yeast * 10) / 10, u: 'g', cat: 'brot' }], d.name);
-      toast('Mehl & Hefe auf der Einkaufsliste', 'cart');
+      const items = [{ n: 'Mehl', q: Math.round(r.flour), u: 'g', cat: 'brot' }];
+      if (c.liq === 'Milch' && r.water > 0) items.push({ n: 'Milch', q: Math.round(r.water), u: 'ml', cat: 'milch' });
+      if (r.yeast > 0) items.push({ n: yName(c), q: Math.round(r.yeast * 10) / 10, u: 'g', cat: 'brot' });
+      r.ex.forEach(x => items.push(x.pc ? { n: x.n, q: Math.max(1, Math.round(x.g / x.pc)), u: '' } : { n: x.n, q: Math.round(x.g), u: 'g' }));
+      addToShop(items, d.name);
+      toast(items.length + ' Zutaten auf der Einkaufsliste', 'cart');
     }
     else if (a === 'save-calc' && d) {
       const c = calcCfg(d);
@@ -711,9 +767,10 @@
     else if (a === 'newrec' && d) {
       const c = calcCfg(d), r = calc(c), it = (q, u, n, note, cat) => ({ q: Math.round(q * 10) / 10, u, n, note, cat });
       const groups = c.method !== 'direkt'
-        ? [{ name: r.m.pre, items: [it(r.preFlour, 'g', 'Mehl', '', 'brot'), it(r.preWater, 'g', 'Wasser', '', 'vorrat'), it(r.yeast, 'g', yName(c), '', 'brot')] },
-          { name: r.m.main, items: (r.mainFlour >= 0.5 ? [it(r.mainFlour, 'g', 'Mehl', '', 'brot')] : []).concat([it(r.mainWater, 'g', 'Wasser', '', 'vorrat'), it(r.salt, 'g', 'Salz', '', 'gewuerz')]) }]
-        : [{ name: 'Teig', items: [it(r.flour, 'g', 'Mehl', '', 'brot'), it(r.water, 'g', 'Wasser', '', 'vorrat'), it(r.yeast, 'g', yName(c), '', 'brot'), it(r.salt, 'g', 'Salz', '', 'gewuerz')] }];
+        ? [{ name: r.m.pre, items: [it(r.preFlour, 'g', 'Mehl', '', 'brot'), it(r.preWater, 'g', c.liq || 'Wasser', '', c.liq === 'Milch' ? 'milch' : 'vorrat'), it(r.yeast, 'g', yName(c), '', 'brot')] },
+          { name: r.m.main, items: (r.mainFlour >= 0.5 ? [it(r.mainFlour, 'g', 'Mehl', '', 'brot')] : []).concat([it(r.mainWater, 'g', c.liq || 'Wasser', '', c.liq === 'Milch' ? 'milch' : 'vorrat'), it(r.salt, 'g', 'Salz', '', 'gewuerz')]) }]
+        : [{ name: 'Teig', items: [it(r.flour, 'g', 'Mehl', '', 'brot'), it(r.water, 'g', c.liq || 'Wasser', '', c.liq === 'Milch' ? 'milch' : 'vorrat'), it(r.yeast, 'g', yName(c), '', 'brot'), it(r.salt, 'g', 'Salz', '', 'gewuerz')] }];
+      if (r.ex.length) groups.push({ name: 'Weitere Zutaten', items: r.ex.map(x => x.pc ? it(Math.max(1, Math.round(x.g / x.pc)), '', x.n, '', '') : it(x.g, 'g', x.n, '', '')) });
       groups.forEach(gr => { gr.items = gr.items.filter(x => x.q > 0); });
       const rec = normalizeRecipe({ title: d.name + ' – Rezept', emoji: d.emoji, kind: 'Hauptgericht', desc: d.desc, serves: Math.max(1, r.balls), time: Math.round(lead(d) * 60) || 60, tags: ['Teig'], groups, steps: (d.plan || []).slice().sort((x, y) => y.h - x.h).map(s => ({ t: s.t, d: s.d || s.t })) });
       saveUserRecipe(rec); d.recipes = (d.recipes || []).concat(rec.id); saveDough(d);
@@ -759,6 +816,8 @@
     else if (a === 'srate' && form) { const k = el.dataset.s, v = +el.dataset.v; form.sub[k] = form.sub[k] === v ? 0 : v; $$('[data-sub="' + k + '"] button').forEach((b, i) => b.classList.toggle('on', i < form.sub[k])); }
     else if (a === 'compare' && d) openCompare(d.id);
     else if (a === 'ics' && d) icsExport(d);
+    else if (a === 'remon' && d) remStart(d);
+    else if (a === 'remoff' && d) { store.set('teigrem', rems().filter(x => x.dough !== d.id)); render(); toast('Erinnerungen aus'); }
     else if (a === 'rate' && form) { form.rating = form.rating === +el.dataset.v ? 0 : +el.dataset.v; $$('#trate button').forEach((b, i) => b.classList.toggle('on', i < form.rating)); }
     else if (a === 'rmphoto' && form) {
       form.photos = form.photos.filter(p => p !== id);
@@ -769,6 +828,16 @@
   // Klick auf den Hintergrund schließt Formulare sauber (ohne verwaiste Fotos)
   document.addEventListener('click', e => { if ((form || dform || sform) && e.target.classList && e.target.classList.contains('backdrop')) { e.stopPropagation(); closeForm(); } }, true);
   document.addEventListener('input', e => {
+    const tx = e.target.dataset && e.target.dataset.tx;
+    if (tx && onTeig() && cur) {
+      const d = dough(cur); if (!d) return;
+      const c = calcCfg(d), x = c.extras[+e.target.dataset.i]; if (!x) return;
+      if (tx === 'n') x.n = e.target.value.slice(0, 40); else { const v = num(e.target.value, null); if (v == null || v < 0) return; x.p = v; }
+      store.set('teigcalc_' + d.id, c);
+      const box = $('#tresult'); if (box) box.innerHTML = resultHtml(d, c);
+      const sb = $('#tstd'); if (sb) sb.innerHTML = stdButtons(c, Object.assign({}, CALC0, d.calc || {}));
+      return;
+    }
     const k = e.target.dataset && e.target.dataset.tc; if (!k || !onTeig() || !cur) return;
     const d = dough(cur); if (!d) return;
     const c = calcCfg(d), v = num(e.target.value, null); if (v == null || v < 0) return;
@@ -780,7 +849,11 @@
     if (e.target.name === 'c_method' && e.target.form && e.target.form.id === 'doughform') {
       const m = METHODS[e.target.value], f = e.target.form; if (m) { f.c_pf.value = m.pf; f.c_ph.value = m.ph; } return;
     }
-    if (e.target.id === 'tbake' && cur) { store.set('teigbake_' + cur, e.target.value); render(); return; }
+    if (e.target.id === 'tbake' && cur) {
+      store.set('teigbake_' + cur, e.target.value);
+      const d = dough(cur); if (d && remOn(d) && 'Notification' in window && Notification.permission === 'granted') { store.set('teigrem', rems().filter(x => x.dough !== d.id)); await remStart(d); }
+      render(); return;
+    }
     if (e.target.id !== 'tfile' || !form) return;
     const files = Array.from(e.target.files || []).slice(0, 12);
     if (!files.length) return;
