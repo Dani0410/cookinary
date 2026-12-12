@@ -306,11 +306,11 @@
     const ok = await sync({ loud: true });
     if (ok) { toast('Verbunden – deine Daten sind jetzt synchron', 'check'); offerSave(owner, tok); }
   }, true);
-  document.addEventListener('click', e => {
+  document.addEventListener('click', async e => {
     const el = e.target.closest('[data-sync]'); if (!el) return;
     if (el.dataset.sync === 'savepw') offerSave(cfg().owner, token());
     if (el.dataset.sync === 'now') sync({ loud: true }).then(ok => ok && toast('Synchronisiert', 'check'));
-    if (el.dataset.sync === 'off' && confirm('Synchronisierung auf diesem Gerät beenden? Deine Daten bleiben hier und auf GitHub erhalten.')) {
+    if (el.dataset.sync === 'off' && await CK.ask('Synchronisierung auf diesem Gerät beenden? Deine Daten bleiben hier und auf GitHub erhalten.', { ok: 'Trennen' })) {
       localStorage.removeItem('ck_key_github'); raw.set('syncmeta', { sha: null, remoteUpdated: 0, localUpdated: 0, dirty: false, lastSync: 0, error: '' });
       paintDots(); renderPage(); toast('Getrennt');
     }

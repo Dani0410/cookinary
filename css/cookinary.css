@@ -656,3 +656,13 @@
 /* KI-Schlüssel synchronisieren */
 .aisync { display: flex; gap: 8px; align-items: flex-start; font-size: 13.5px; color: var(--muted); margin: 10px 0 0; cursor: pointer; }
 .aisync input { margin-top: 3px; accent-color: var(--accent); }
+
+/* Eigene Bestätigungsfrage */
+.ckask { position: fixed; inset: 0; z-index: 3000; display: grid; place-items: center; padding: 20px; }
+.ckask-bg { position: absolute; inset: 0; background: rgba(0, 0, 0, .5); backdrop-filter: blur(3px); animation: ckaskfade .15s ease; }
+.ckask-box { position: relative; width: 100%; max-width: 420px; background: var(--panel); border: 1px solid var(--line); border-radius: 22px; padding: 22px; box-shadow: 0 24px 70px rgba(0, 0, 0, .4); animation: ckaskin .18s ease; }
+.ckask-box p { margin: 0 0 18px; font-size: 15.5px; line-height: 1.5; }
+.ckask-box .btns { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+.ckask .btn.main.danger { background: #ef4444; color: #fff; border-color: transparent; }
+@keyframes ckaskfade { from { opacity: 0; } }
+@keyframes ckaskin { from { opacity: 0; transform: translateY(8px) scale(.98); } }

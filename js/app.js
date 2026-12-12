@@ -1067,6 +1067,25 @@
     const o = $('#overlay');
     o.innerHTML = '<div class="backdrop" data-act="close"></div>' + html; o.hidden = false;
   }
+  // Eigene Bestätigungsfrage statt Browser-Dialog – funktioniert auch dort, wo Browser Dialoge blockieren
+  function ask(msg, opt) {
+    opt = opt || {};
+    const danger = opt.danger != null ? opt.danger : /lösch|leeren|entfern|beenden|ersetzen|ausblenden/i.test(msg);
+    return new Promise(res => {
+      const prev = document.activeElement;
+      const w = document.createElement('div');
+      w.className = 'ckask'; w.setAttribute('role', 'alertdialog'); w.setAttribute('aria-modal', 'true');
+      w.innerHTML = '<div class="ckask-bg"></div><div class="ckask-box"><p>' + esc(msg).replace(/\n/g, '<br>') + '</p><div class="btns">' +
+        '<button type="button" class="btn" data-a="0">' + esc(opt.cancel || 'Abbrechen') + '</button>' +
+        '<button type="button" class="btn main' + (danger ? ' danger' : '') + '" data-a="1">' + esc(opt.ok || 'OK') + '</button></div></div>';
+      const done = v => { document.removeEventListener('keydown', key, true); w.remove(); if (prev && prev.focus) try { prev.focus(); } catch (e) { } res(v); };
+      const key = ev => { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); done(false); } };
+      w.addEventListener('click', ev => { ev.stopPropagation(); const b = ev.target.closest('[data-a]'); if (b) done(b.dataset.a === '1'); else if (ev.target.classList.contains('ckask-bg')) done(false); });
+      document.addEventListener('keydown', key, true);
+      document.body.appendChild(w);
+      w.querySelector('[data-a="1"]').focus();
+    });
+  }
   function closeOverlay() { const o = $('#overlay'); o.hidden = true; o.innerHTML = ''; }
 
   /* ---------- Sichern / Laden ---------- */
@@ -1097,10 +1116,10 @@
       const upd = dupes.filter(r => user.some(u => u.id === r.id));
       let doUpd = false;
       if (fresh.length) {
-        if (!confirm(fresh.length + ' Rezept' + (fresh.length === 1 ? '' : 'e') + ' hinzufügen?' + (dupes.length ? '\n' + dupes.length + ' gibt es schon.' : '') + '\nDeine bisherigen Rezepte bleiben erhalten.')) return;
-        if (upd.length) doUpd = confirm(upd.length + ' Rezept' + (upd.length === 1 ? '' : 'e') + ' aus dieser Datei hast du schon. Mit der neuen Version überschreiben (Text und Foto)?\nAbbrechen = die bestehenden bleiben, wie sie sind.');
+        if (!(await ask(fresh.length + ' Rezept' + (fresh.length === 1 ? '' : 'e') + ' hinzufügen?' + (dupes.length ? '\n' + dupes.length + ' gibt es schon.' : '') + '\nDeine bisherigen Rezepte bleiben erhalten.', { ok: 'Hinzufügen' }))) return;
+        if (upd.length) doUpd = await ask(upd.length + ' Rezept' + (upd.length === 1 ? '' : 'e') + ' aus dieser Datei hast du schon. Mit der neuen Version überschreiben (Text und Foto)?', { ok: 'Überschreiben', cancel: 'Behalten', danger: false });
       } else if (upd.length) {
-        doUpd = confirm('Alle ' + upd.length + ' Rezepte sind schon da. Mit der neuen Version aus der Datei überschreiben (Text und Foto)?');
+        doUpd = await ask('Alle ' + upd.length + ' Rezepte sind schon da. Mit der neuen Version aus der Datei überschreiben (Text und Foto)?', { ok: 'Überschreiben', danger: false });
         if (!doUpd) return;
       } else return toast('Alle ' + recs.length + ' Rezepte sind schon da', 'info');
       const take = fresh.concat(doUpd ? upd : []);
@@ -1133,10 +1152,10 @@
     const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'application/json,.json';
     inp.onchange = () => {
       const f = inp.files[0]; if (!f) return;
-      f.text().then(t => {
+      f.text().then(async t => {
         const j = JSON.parse(t);
         if (!j || j.app !== 'cookinary' || typeof j.data !== 'object') throw new Error();
-        if (!confirm('Aktuelle Daten durch die Sicherung ersetzen?')) return;
+        if (!(await ask('Aktuelle Daten durch die Sicherung ersetzen?', { ok: 'Ersetzen' }))) return;
         Object.entries(j.data).forEach(([k, v]) => { if (k.startsWith('ck_') && !k.startsWith('ck_key') && !['ck_syncmeta', 'ck_ghcfg'].includes(k) && typeof v === 'string') localStorage.setItem(k, v); });
         if (window.CKSYNC) CKSYNC.touch();
         toast('Sicherung geladen'); route();
@@ -1183,9 +1202,9 @@
       },
       toplan() { openDayPick(id); },
       pickr() { planAdd(el.dataset.day, { k: 'r', id, done: false }); closeOverlay(); const d = fromIso(el.dataset.day); toast('Geplant für ' + WDL[wdi(d)] + ', ' + d.getDate() + '.', 'calendar'); if (curPath()[0] === 'planer') { planSel = el.dataset.day; rerender(); } },
-      del() {
+      async del() {
         const r = getR(id);
-        if (!confirm(r.example ? 'Beispielrezept ausblenden?' : '„' + r.title + '“ wirklich löschen? Das kann nicht rückgängig gemacht werden.')) return;
+        if (!await ask(r.example ? 'Beispielrezept ausblenden?' : '„' + r.title + '“ wirklich löschen? Das kann nicht rückgängig gemacht werden.', { ok: r.example ? 'Ausblenden' : 'Löschen' })) return;
         if (r.example) store.set('hidden', store.get('hidden', []).concat(id)); else store.set('user', store.get('user', []).filter(x => x.id !== id));
         toast(r.example ? 'Beispiel ausgeblendet' : 'Rezept gelöscht', 'trash'); location.hash = '#/rezepte';
       },
@@ -1207,7 +1226,7 @@
       },
       shopdel() { e.preventDefault(); store.set('shop', store.get('shop', []).filter(x => String(x.id) !== id)); rerender(); },
       shopclean() { store.set('shop', store.get('shop', []).filter(x => !x.done)); rerender(); },
-      shopclear() { if (confirm('Ganze Einkaufsliste löschen?')) { store.set('shop', []); rerender(); } },
+      async shopclear() { if (await ask('Ganze Einkaufsliste löschen?', { ok: 'Löschen' })) { store.set('shop', []); rerender(); } },
       shopview() { shopView = el.dataset.v; store.set('shopview', shopView); rerender(); },
       selday() { if (e.target.closest('a,button,.cpill,.wnote')) return; planSel = el.dataset.day; rerender(); },
       pick() { e.stopPropagation(); openPicker(el.dataset.day); },
@@ -1232,7 +1251,7 @@
       esave() { saveIngEdit(); },
       edel() { el.closest('.erow').remove(); },
       eadd() { el.insertAdjacentHTML('beforebegin', ingRow()); const r = el.previousElementSibling; $('.eq', r).focus(); },
-      edelgroup() { const g = el.closest('.egroup'); if ($$('.erow', g).length && !confirm('Gruppe mit allen Zutaten entfernen?')) return; g.remove(); },
+      async edelgroup() { const g = el.closest('.egroup'); if ($$('.erow', g).length && !(await ask('Gruppe mit allen Zutaten entfernen?', { ok: 'Entfernen' }))) return; g.remove(); },
       eaddgroup() { $('#iedit').insertAdjacentHTML('beforeend', egroup({ name: '', items: [{ q: null, u: '', n: '', note: '' }] })); $('#iedit .egroup:last-child .egname').focus(); },
       eswap() { openSwap(el.closest('.erow')); },
       swappick() { pickSwap(el); },
@@ -1296,7 +1315,7 @@
     new MutationObserver(() => { if (!hq) hq = requestAnimationFrame(fill); }).observe(document.body, { childList: true, subtree: true });
     setTimeout(fill, 0);
   }
-  window.CK = { pic, $, $$, esc, store, ic, mini, card, ingKey, ingParts, allRecipes, getR, saveUserRecipe, normalizeRecipe, toast, onLeave, ingLine, fmtQ, fmtTime, iso, openOverlay, closeOverlay, addToShop, planAdd, refresh: () => rerender(), renderShell: () => renderShell() };
+  window.CK = { ask, pic, $, $$, esc, store, ic, mini, card, ingKey, ingParts, allRecipes, getR, saveUserRecipe, normalizeRecipe, toast, onLeave, ingLine, fmtQ, fmtTime, iso, openOverlay, closeOverlay, addToShop, planAdd, refresh: () => rerender(), renderShell: () => renderShell() };
   document.addEventListener('DOMContentLoaded', route);
   if (document.readyState !== 'loading') setTimeout(route, 0);
 })();

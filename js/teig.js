@@ -647,7 +647,7 @@
   const onTeig = () => /^#\/teig/.test(location.hash);
 
   /* ---------- Ereignisse ---------- */
-  document.addEventListener('click', e => {
+  document.addEventListener('click', async e => {
     const el = e.target.closest('[data-tg]'); if (!el) return;
     const a = el.dataset.tg, id = el.dataset.id, d = cur ? dough(cur) : null;
     if (a === 'tab') { e.preventDefault(); setTab(el.dataset.v); render(); window.scrollTo(0, 0); }
@@ -692,7 +692,7 @@
     else if (a === 'editnow' && d) openStageForm('now');
     else if (a === 'editstage' && d) openStageForm('stage', id);
     else if (a === 'delstage' && d && sform) {
-      if (!confirm('Diese Stufe aus dem Prozess löschen?')) return;
+      if (!(await CK.ask('Diese Stufe aus dem Prozess löschen?', { ok: 'Löschen' }))) return;
       const p = JSON.parse(JSON.stringify(procOf(d))); p.stages = p.stages.filter(s => s.id !== sform.id);
       d.proc = p; saveDough(d); sform = null; closeOverlay(); CK.refresh(); toast('Stufe gelöscht');
     }
@@ -700,7 +700,7 @@
     else if (a === 'editd' && d) openDoughForm(d.id);
     else if (a === 'deld' && dform && dform.id) {
       const dd = dough(dform.id), ns = notesOf(dform.id);
-      if (!confirm('Ordner „' + dd.name + '“ löschen?' + (ns.length ? ' Auch ' + ns.length + (ns.length === 1 ? ' Versuch' : ' Versuche') + ' mit Fotos werden gelöscht.' : '') + ' Verknüpfte Rezepte bleiben unter Rezepte erhalten.')) return;
+      if (!(await CK.ask('Ordner „' + dd.name + '“ löschen?' + (ns.length ? ' Auch ' + ns.length + (ns.length === 1 ? ' Versuch' : ' Versuche') + ' mit Fotos werden gelöscht.' : '') + ' Verknüpfte Rezepte bleiben unter Rezepte erhalten.', { ok: 'Löschen' }))) return;
       const t = data(), now = Date.now();
       t.doughs = t.doughs.filter(x => x.id !== dd.id); t.ddel[dd.id] = now;
       ns.forEach(n => { t.del[n.id] = now; if (n.photos && n.photos.length) CKPHOTO.remove(n.photos); });
@@ -714,7 +714,7 @@
     else if (a === 'open') openNote(id);
     else if (a === 'edit') openForm(id);
     else if (a === 'del') {
-      if (!confirm('Diesen Versuch mit allen Fotos löschen?')) return;
+      if (!(await CK.ask('Diesen Versuch mit allen Fotos löschen?', { ok: 'Löschen' }))) return;
       const t = data(), n = allNotes().find(x => x.id === id);
       t.notes = t.notes.filter(x => x.id !== id); t.del[id] = Date.now(); save(t);
       if (n && n.photos && n.photos.length) CKPHOTO.remove(n.photos);

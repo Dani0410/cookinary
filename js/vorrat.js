@@ -189,7 +189,7 @@
   document.addEventListener('change', e => {
     if (e.target.id === 'vbasics') { const v = get(); v.basics = e.target.checked; put(v); render(); }
   });
-  document.addEventListener('click', e => {
+  document.addEventListener('click', async e => {
     const el = e.target.closest('[data-vr]'); if (!el) return;
     const v = get(), act = el.dataset.vr;
     if (act === 'toggle' || act === 'have') {
@@ -206,7 +206,7 @@
       const box = $('.vused'); if (box) box.innerHTML = '<p class="vused-ok">' + ic('check') + ks.length + ' Zutat' + (ks.length === 1 ? '' : 'en') + ' aus dem Vorrat genommen.</p>';
       return;
     }
-    if (act === 'clear') { if (!v.have.length) return; if (!confirm('Den ganzen Vorrat leeren?')) return; v.have = []; v.names = {}; put(v); render(); }
+    if (act === 'clear') { if (!v.have.length) return; if (!(await CK.ask('Den ganzen Vorrat leeren?', { ok: 'Leeren' }))) return; v.have = []; v.names = {}; put(v); render(); }
     if (act === 'fromshop') {
       const cat = catalog(), done = store.get('shop', []).filter(x => x.done);
       let n = 0;

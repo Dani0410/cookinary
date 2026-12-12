@@ -201,7 +201,7 @@
     $('#chatform').addEventListener('submit', e => { e.preventDefault(); send($('#chatin').value); });
   };
 
-  document.addEventListener('click', e => {
+  document.addEventListener('click', async e => {
     const el = e.target.closest('[data-chat]');
     if (!el) return;
     const a = el.dataset.chat, c = cfg();
@@ -215,7 +215,7 @@
     }
     if (a === 'aisync') { store.set('aisync', el.checked); if (window.CKSYNC) CKSYNC.touch(); toast(el.checked ? 'Schlüssel wird mit deinen Daten synchronisiert' : 'Schlüssel bleibt nur auf diesem Gerät', 'key'); }
     if (a === 'delkey') { if (c.provider === 'gemini') { store.set('aisync', false); if (window.CKSYNC) CKSYNC.touch(); } localStorage.removeItem('ck_key_' + c.provider); toast('Schlüssel entfernt', 'trash'); renderSide(); }
-    if (a === 'clear') { if (confirm('Ganzen Chat löschen?')) { store.set('chat', []); renderLog(); } }
+    if (a === 'clear') { if (await CK.ask('Ganzen Chat löschen?', { ok: 'Löschen' })) { store.set('chat', []); renderLog(); } }
     if (a === 'save') {
       const msgs = store.get('chat', []), m = msgs[+el.dataset.i]; const raw = m && extractRecipe(m.text);
       if (!raw) return;
@@ -374,7 +374,7 @@
     m.applied = false; delete m.prev; delete m.sig; delete m.teig; rcSet(rc.id, msgs);
     CK.refresh(); rcRender(); toast('Rückgängig gemacht');
   }
-  document.addEventListener('click', e => {
+  document.addEventListener('click', async e => {
     const el = e.target.closest('[data-rc]');
     if (!el) return;
     const a = el.dataset.rc;
@@ -387,7 +387,7 @@
       const r = saveUserRecipe(normalizeRecipe(Object.assign({}, raw, { id: undefined })));
       m.savedNew = r.id; rcSet(rc.id, msgs); rcRender(); toast('„' + r.title + '“ ist jetzt im Kochbuch', 'book');
     }
-    else if (a === 'clear') { if (rcMsgs(rc.id).length && confirm('Chat zu diesem Rezept löschen?')) { rcSet(rc.id, []); rcRender(); } }
+    else if (a === 'clear') { if (rcMsgs(rc.id).length && await CK.ask('Chat zu diesem Rezept löschen?', { ok: 'Löschen' })) { rcSet(rc.id, []); rcRender(); } }
   });
   document.addEventListener('submit', e => { if (e.target.id === 'rcform') { e.preventDefault(); rcSend($('#rcin').value); } });
   document.addEventListener('keydown', e => { if (e.target.id === 'rcin' && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); rcSend(e.target.value); } });
