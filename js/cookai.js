@@ -106,7 +106,8 @@
     if (!SR) { setPhase('wait', 'Tippe oder sprich über die Tastatur'); const i = $('#caiin'); if (i) i.focus(); return; }
     stopRec();
     const r = new SR(); st.rec = r;
-    r.lang = 'de-AT'; r.interimResults = true; r.continuous = false;
+    r.lang = 'de-DE'; r.interimResults = true; r.continuous = false;
+    if (V() && V().sess) V().sess('play-and-record');
     let final = '', heard = false;
     r.onresult = e => {
       heard = true; let interim = '';

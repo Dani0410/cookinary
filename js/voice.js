@@ -7,6 +7,12 @@
   const canNat = typeof WebAssembly === 'object' && 'caches' in window && !!window.Worker && !!(window.AudioContext || window.webkitAudioContext);
   const canSpeak = canSynth || canNat;
   const D = (k, m) => { if (window.CKDIAG) CKDIAG.log(k, m); };
+  const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  // Handy-Stimme funktioniert nicht (z. B. iPhone-App vom Home-Bildschirm): merken und nicht mehr darauf ausweichen
+  const synthBad = () => !canSynth || store.get('synthbad', false) || (isIOS && standalone && store.get('synthbad', null) !== false);
+  // iPhone: nach dem Mikrofon den Ton wieder auf den Lautsprecher legen
+  function sess(t) { try { if (navigator.audioSession && navigator.audioSession.type !== t) navigator.audioSession.type = t; } catch (e) { } }
 
   /* ---------- Text für die Sprachausgabe aufbereiten ---------- */
   const UNITS = [[/(\d)\s*kg\b/g, '$1 Kilogramm'], [/(\d)\s*g\b/g, '$1 Gramm'], [/(\d)\s*ml\b/g, '$1 Milliliter'], [/(\d)\s*l\b/g, '$1 Liter'],
@@ -47,7 +53,7 @@
   const NSIZE = { cfg: 7e3, ort: 143e3, phJs: 121e3, phWasm: 635e3, ortWasm: 10.6e6, phData: 18.1e6, model: 63.2e6 };
   const NTOTAL = Object.values(NSIZE).reduce((a, b) => a + b, 0);
   const nat = { have: null, dl: null, pct: 0, err: '', worker: null, ready: null, ctx: null, src: null, n: 0, cbs: {}, broken: false };
-  const natOn = () => !!nat.have && !nat.broken && store.get('voicenat', true);
+  const natOn = () => !!nat.have && (!nat.broken || synthBad()) && (store.get('voicenat', true) || synthBad());
   async function natHave() {
     if (!canNat) return (nat.have = false);
     try { const c = await caches.open(VC); nat.have = (await Promise.all(Object.values(NFILES).map(u => c.match(u)))).every(Boolean); } catch (e) { nat.have = false; }
@@ -107,8 +113,9 @@
     return nat.ready;
   }
   function natSay(list, my) {
-    if (!nat.ctx) { const C = window.AudioContext || window.webkitAudioContext; nat.ctx = new C(); }
-    if (nat.ctx.state !== 'running') { const p = nat.ctx.resume(); if (p && p.catch) p.catch(() => null); D('ton', 'Tonausgabe war ' + nat.ctx.state); }
+    sess('playback');
+    if (!nat.ctx || nat.ctx.state === 'closed') { const C = window.AudioContext || window.webkitAudioContext; nat.ctx = new C(); }
+    if (nat.ctx.state !== 'running') { D('ton', 'Tonausgabe war ' + nat.ctx.state); const p = nat.ctx.resume(); if (p && p.catch) p.catch(() => null); }
     const rate = store.get('voicerate', 1);
     const gen = i => natStart().then(() => natCall({ type: 'speak', text: list[i], rate }, 8000 + list[i].length * 120));
     return new Promise(res0 => {
@@ -121,23 +128,42 @@
           if (my !== run) return res(false);
           if (i + 1 < list.length) pending = gen(i + 1); // nächsten Satz schon berechnen, während dieser läuft
           if (!d.pcm || !d.pcm.length) return play(i + 1);
+          if (nat.ctx.state !== 'running') {
+            return ctxReady().then(() => playBuf(d, i));
+          }
+          playBuf(d, i);
+        }).catch(e => fail(e, i));
+      };
+      const playBuf = (d, i) => {
+          if (my !== run) return res(false);
           const buf = nat.ctx.createBuffer(1, d.pcm.length, d.sr); buf.copyToChannel(d.pcm, 0);
           const s = nat.ctx.createBufferSource(); s.buffer = buf; s.connect(nat.ctx.destination);
           let doneOnce = false;
           const fin = () => { if (doneOnce) return; doneOnce = true; clearTimeout(wd); if (nat.src === s) nat.src = null; play(i + 1); };
-          const wd = setTimeout(() => { if (nat.ctx.state !== 'running') { nat.broken = true; D('FEHLER', 'Wiedergabe blockiert (' + nat.ctx.state + ')'); toast('Die Wiedergabe wurde blockiert – ich nehme die Handy-Stimme', 'info'); } else D('ton', 'Wiedergabe-Ende nicht gemeldet'); try { s.onended = null; s.stop(); } catch (e) { } if (my === run && nat.broken && canSynth) { doneOnce = true; nat.src = null; synthSay(chunks(list.slice(i).join(' ')), my).then(res); } else fin(); }, buf.duration * 1000 / (s.playbackRate.value || 1) + 4000);
+          const wd = setTimeout(() => { if (nat.ctx.state !== 'running') { nat.broken = true; D('FEHLER', 'Wiedergabe blockiert (' + nat.ctx.state + ')'); toast('Die Wiedergabe wurde blockiert – ich nehme die Handy-Stimme', 'info'); } else D('ton', 'Wiedergabe-Ende nicht gemeldet'); try { s.onended = null; s.stop(); } catch (e) { } if (my === run && nat.broken && !synthBad()) { doneOnce = true; nat.src = null; synthSay(chunks(list.slice(i).join(' ')), my).then(res); } else fin(); }, buf.duration * 1000 / (s.playbackRate.value || 1) + 4000);
           s.onended = fin;
           nat.src = s; s.start();
-        }).catch(e => {
+      };
+      const fail = (e, i) => {
           if (my !== run) return res(false);
           nat.broken = true; D('FEHLER', 'Thorsten: ' + e.message + ' → Handy-Stimme');
+          if (synthBad()) { nat.broken = false; speaking = null; mark(); toast('Thorsten hatte einen Hänger (' + e.message + ') – bitte nochmal tippen', 'info'); return res(false); }
           toast('Die natürliche Stimme hat nicht geklappt (' + e.message + '). Ich nehme die Handy-Stimme.', 'info');
-          if (!canSynth) { speaking = null; mark(); return res(false); }
           synthSay(chunks(list.slice(i).join(' ')), my).then(res);
-        });
       };
       play(0);
     });
+  }
+  // Tonausgabe wecken; klappt das nicht, eine neue anlegen (iPhone nach dem Mikrofon)
+  async function ctxReady() {
+    sess('playback');
+    try { await Promise.race([nat.ctx.resume(), new Promise(r => setTimeout(r, 1200))]); } catch (e) { }
+    if (nat.ctx.state !== 'running') {
+      D('ton', 'Tonausgabe neu angelegt (' + nat.ctx.state + ')');
+      try { nat.ctx.close(); } catch (e) { }
+      const C = window.AudioContext || window.webkitAudioContext; nat.ctx = new C();
+      try { await Promise.race([nat.ctx.resume(), new Promise(r => setTimeout(r, 1200))]); } catch (e) { }
+    }
   }
   async function natTest() {
     const t0 = Date.now(), was = !!nat.ready; await natStart();
@@ -161,12 +187,12 @@
     opt = opt || {};
     if (!canSpeak) { toast('Dein Browser kann leider nicht vorlesen', 'info'); return Promise.resolve(false); }
     stop();
-    const my = ++run, txt = clean(text), useNat = natOn() || (!canSynth && nat.have);
+    const my = ++run, txt = clean(text), useNat = natOn() || (nat.have && synthBad());
     const list = useNat ? chunks(txt, 180, true) : chunks(txt);
     if (!list.length) return Promise.resolve(false);
     speaking = opt.tag || 'x'; mark();
     if (useNat) return natSay(list, my);
-    if (!canSynth) { speaking = null; mark(); toast('Lade unter Mehr → Vorlesen die natürliche Stimme', 'info'); return Promise.resolve(false); }
+    if (synthBad()) { speaking = null; mark(); toast('Lade unter Mehr → Vorlesen die natürliche Stimme', 'info'); return Promise.resolve(false); }
     if (canNat && !nat.have && !store.get('voicehint', false)) { store.set('voicehint', true); setTimeout(() => toast('Tipp: Unter Mehr → Vorlesen gibt es eine viel natürlichere Stimme – gratis', 'sparkles'), 1500); }
     return synthSay(list, my);
   }
@@ -179,9 +205,10 @@
         const u = new SpeechSynthesisUtterance(list[i++]);
         u.lang = voice ? voice.lang : 'de-DE'; if (voice) u.voice = voice;
         u.rate = store.get('voicerate', 1); u.pitch = store.get('voicepitch', 1);
-        let fired = false;
+        let fired = false, began = false;
+        u.onstart = () => { began = true; if (store.get('synthbad', null) !== false) store.set('synthbad', false); };
         const go = () => { if (fired) return; fired = true; clearTimeout(wd); next(); };
-        const wd = setTimeout(() => { D('ton', 'Handy-Stimme meldet kein Ende'); if (!synth.speaking) go(); else setTimeout(go, 4000); }, 3000 + u.text.length * 110 / (u.rate || 1));
+        const wd = setTimeout(() => { D('ton', 'Handy-Stimme meldet kein Ende'); if (!began && !synth.speaking) { store.set('synthbad', true); D('FEHLER', 'Handy-Stimme spricht nicht – ab jetzt Thorsten'); if (nat.have) { fired = true; store.set('voicenat', true); nat.broken = false; return natSay(chunks(list.slice(i - 1).join(' '), 180, true), my).then(res); } } if (!synth.speaking) go(); else setTimeout(go, 4000); }, 3000 + u.text.length * 110 / (u.rate || 1));
         u.onerror = e => { D('FEHLER', 'Handy-Stimme: ' + (e && e.error)); go(); };
         u.onend = go;
         synth.speak(u);
@@ -217,7 +244,7 @@
     if (!canNat) return '';
     let s = '<div class="natbox" id="natbox"><div class="nathead"><span class="mic">' + ic('sparkles') + '</span><div><b>Natürliche Stimme „Thorsten“</b><small>Klingt viel menschlicher. Läuft direkt auf dem Gerät – gratis und auch offline.</small></div></div>';
     if (nat.dl) s += '<div class="natbar"><i style="width:' + nat.pct + '%"></i></div><small class="sidenote">Wird geladen … ' + nat.pct + ' % von ca. 93 MB. Du kannst Cookinary dabei normal weiterbenutzen.</small>';
-    else if (nat.have) s += '<div class="seg" role="group" aria-label="Stimme wählen"><button data-v="natuse" data-on="1" class="' + (natOn() ? 'on' : '') + '">Natürlich</button><button data-v="natuse" data-on="0" class="' + (natOn() ? '' : 'on') + '"' + (canSynth ? '' : ' disabled') + '>Handy-Stimme</button></div>' +
+    else if (nat.have) s += '<div class="seg" role="group" aria-label="Stimme wählen"><button data-v="natuse" data-on="1" class="' + (natOn() ? 'on' : '') + '">Natürlich</button><button data-v="natuse" data-on="0" class="' + (natOn() ? '' : 'on') + '"' + (synthBad() ? ' disabled' : '') + '>Handy-Stimme</button></div>' + (synthBad() && canSynth ? '<small class="sidenote">Die Handy-Stimme funktioniert auf diesem Gerät in der App leider nicht – Thorsten übernimmt.</small>' : '') +
       '<button class="linkbtn" data-v="natdel">' + ic('trash') + 'Vom Gerät löschen (93 MB)</button>';
     else s += (nat.err ? '<p class="sidenote">⚠️ ' + CK.esc(nat.err) + '</p>' : '') + '<button class="btn main small" data-v="natdl">' + ic('download') + 'Jetzt laden · ca. 93 MB, einmalig</button><small class="sidenote">Am besten im WLAN – dort lädt Cookinary sie auch von selbst.</small>';
     return s + '</div>';
@@ -287,7 +314,7 @@
     stop();
     if (!input.dataset.ph) input.dataset.ph = input.placeholder;
     const r = new SR();
-    r.lang = 'de-AT'; r.interimResults = true; r.continuous = false; r.maxAlternatives = 1;
+    r.lang = 'de-DE'; r.interimResults = true; r.continuous = false; r.maxAlternatives = 1;
     let final = '', base = input.value.trim();
     r.onresult = e => {
       let interim = '';
@@ -378,7 +405,7 @@
   window.addEventListener('hashchange', () => { stopListen(); stop(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden) { stopListen(); } });
 
-  window.CKVOICE = { natTest, natWarm, cookText, natState: () => ({ have: nat.have, on: natOn(), dl: !!nat.dl, pct: nat.pct, err: nat.err }), natDownload, openSettings, say, stop, clean, canSpeak, canListen: !!SR, cookBtn, cookStep, chatBtns, chatHead, markChat,
+  window.CKVOICE = { sess, synthBad, natTest, natWarm, cookText, natState: () => ({ have: nat.have, on: natOn(), dl: !!nat.dl, pct: nat.pct, err: nat.err }), natDownload, openSettings, say, stop, clean, canSpeak, canListen: !!SR, cookBtn, cookStep, chatBtns, chatHead, markChat,
     readBtn: () => canSpeak ? '<span class="vgroup"><button class="btn small voicebtn" data-v="read" data-tag="recipe">' + ic('volume') + '<span>Vorlesen</span></button><button class="iconbtn flat" data-v="vset" aria-label="Stimme und Tempo" title="Stimme und Tempo">' + ic('settings') + '</button></span>' : '',
     setRow: () => canSpeak ? '<a href="#" class="mrow" data-v="vset"><span class="mic">' + ic('volume') + '</span><span><b>Vorlesen</b><small>Stimme und Tempo einstellen</small></span></a>' : '' };
 })();

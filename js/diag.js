@@ -20,12 +20,13 @@
 
   function info() {
     const n = navigator, SR = window.SpeechRecognition || window.webkitSpeechRecognition, V = window.CKVOICE;
-    const ua = n.userAgent, br = /SamsungBrowser\/([\d.]+)/.exec(ua) ? 'Samsung Internet ' + /SamsungBrowser\/([\d.]+)/.exec(ua)[1] : /Chrome\/([\d.]+)/.exec(ua) ? 'Chrome ' + /Chrome\/([\d]+)/.exec(ua)[1] : ua.slice(0, 60);
+    const ua = n.userAgent, ios = /OS (\d+[_\d]*) like Mac/.exec(ua), br = ios ? 'iPhone iOS ' + ios[1].replace(/_/g, '.') :  /SamsungBrowser\/([\d.]+)/.exec(ua) ? 'Samsung Internet ' + /SamsungBrowser\/([\d.]+)/.exec(ua)[1] : /Chrome\/([\d.]+)/.exec(ua) ? 'Chrome ' + /Chrome\/([\d]+)/.exec(ua)[1] : ua.slice(0, 60);
     const andr = /Android ([\d.]+)/.exec(ua);
     return [
       ['Browser', br + (andr ? ' · Android ' + andr[1] : '') + (matchMedia('(display-mode: standalone)').matches ? ' · als App' : '')],
       ['Gerät', (n.hardwareConcurrency || '?') + ' Kerne · ' + (n.deviceMemory ? n.deviceMemory + ' GB RAM' : 'RAM unbekannt')],
       ['Netz', n.onLine ? ((n.connection && (n.connection.type || n.connection.effectiveType)) || 'online') : 'offline'],
+      ['Audio-Steuerung', navigator.audioSession ? 'vorhanden (' + navigator.audioSession.type + ')' : 'nicht nötig'],
       ['Spracherkennung', SR ? 'vorhanden' : 'fehlt (Tastatur-Mikrofon nutzen)'],
       ['Handy-Stimmen', window.speechSynthesis ? speechSynthesis.getVoices().filter(v => /^de/i.test(v.lang)).length + ' deutsche' : 'keine'],
       ['Thorsten', V && V.natState ? (s => s.have ? (s.on ? 'geladen, aktiv' : 'geladen, aus') : s.dl ? 'lädt ' + s.pct + ' %' : 'nicht geladen')(V.natState()) : '?'],
@@ -39,6 +40,7 @@
     const V = window.CKVOICE;
     // 1. Ton
     try {
+      if (window.CKVOICE && CKVOICE.sess) CKVOICE.sess('playback');
       const C = window.AudioContext || window.webkitAudioContext, c = new C();
       await withTime(c.resume(), 3000);
       row('Tonausgabe', c.state === 'running', c.state === 'running' ? 'läuft' : 'Status ' + c.state);
@@ -49,8 +51,8 @@
       try {
         const t0 = performance.now();
         await withTime(new Promise((res, rej) => { const u = new SpeechSynthesisUtterance('Test.'); u.lang = 'de-DE'; u.onend = res; u.onerror = e => rej(new Error(e.error || 'Fehler')); speechSynthesis.cancel(); speechSynthesis.speak(u); }), 8000);
-        row('Handy-Stimme', true, Math.round(performance.now() - t0) + ' ms');
-      } catch (e) { row('Handy-Stimme', false, e.message); }
+        row('Handy-Stimme', true, Math.round(performance.now() - t0) + ' ms'); CK.store.set('synthbad', false);
+      } catch (e) { row('Handy-Stimme', false, e.message + (window.CKVOICE && CKVOICE.natState().have ? ' – Thorsten übernimmt' : '')); CK.store.set('synthbad', true); }
     } else row('Handy-Stimme', false, 'nicht vorhanden');
     // 3. Thorsten
     const s = V && V.natState ? V.natState() : null;
@@ -65,7 +67,7 @@
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (SR) {
       try {
-        const r = new SR(); r.lang = 'de-AT';
+        const r = new SR(); r.lang = 'de-DE';
         const res = await withTime(new Promise(res => { let err = ''; r.onerror = e => { err = e.error; }; r.onstart = () => setTimeout(() => { try { r.stop(); } catch (x) { } }, 2500); r.onend = () => res(err); r.start(); }), 10000);
         row('Spracherkennung', !res || res === 'no-speech' || res === 'aborted', res && res !== 'no-speech' && res !== 'aborted' ? 'Fehler: ' + res : 'startet');
       } catch (e) { row('Spracherkennung', false, e.message); }
