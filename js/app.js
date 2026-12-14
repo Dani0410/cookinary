@@ -22,7 +22,7 @@
     const hidden = store.get('hidden', []);
     return RECIPES.filter(r => !hidden.includes(r.id)).concat(store.get('user', []));
   }
-  const getR = id => allRecipes().find(r => r.id === id);
+  const getR = id => id === 'mix' ? store.get('mixplan', null) : allRecipes().find(r => r.id === id);
   const isUser = id => store.get('user', []).some(r => r.id === id);
   function slug(s) {
     return (String(s).toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
@@ -211,7 +211,7 @@
   ];
   const LOGO = '<svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="14" fill="url(#ag)"/><g class="steam"><path d="M18 14c-2 2 2 3 0 6M25 12c-2 2 2 4 0 7" fill="none" stroke="#fff" stroke-opacity=".85" stroke-width="2.2" stroke-linecap="round"/></g><path d="M30 19c0-5 4-8 9-8 0 5-3 8-9 8z" fill="#fff" fill-opacity=".9"/><path d="M11 24h26v6a8 8 0 0 1-8 8H19a8 8 0 0 1-8-8z" fill="#fff"/><path d="M7 25h34" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg>';
   // „Mehr“-Menü am Handy: alles, was nicht in die untere Leiste passt
-  const MORE = [['vorrat', 'pot', 'Was koche ich?', 'Mit dem, was da ist'], ['teig', 'pizza', 'Teig', 'Rechner & Zeitplan'], ['erstellen', 'sparkles', 'Rezepte erstellen', 'Mit KI'], ['grundlagen', 'learn', 'Grundlagen', 'Techniken & Wissen']];
+  const MORE = [['vorrat', 'pot', 'Was koche ich?', 'Mit dem, was da ist'], ['teig', 'pizza', 'Teig', 'Rechner & Zeitplan'], ['erstellen', 'sparkles', 'Rezepte erstellen', 'Mit KI'], ['grundlagen', 'learn', 'Grundlagen', 'Techniken & Wissen'], ['zusammen', 'pan', 'Zusammen kochen', 'Mehrere Gerichte']];
   function openMore() {
     const st = window.CKSYNC ? CKSYNC.state() : 'off', info = window.CKSYNC && CKSYNC.info ? CKSYNC.info() : '';
     openOverlay('<div class="modal msheet"><span class="mgrab"></span>' +
@@ -275,7 +275,8 @@
       erstellen: () => window.pageChat ? window.pageChat(app, q) : notFound(),
       sync: () => window.pageSync ? window.pageSync(app) : notFound(),
       teig: () => window.pageTeig ? window.pageTeig(app, q, a) : notFound(),
-      vorrat: () => window.pageVorrat ? window.pageVorrat(app, q) : notFound()
+      vorrat: () => window.pageVorrat ? window.pageVorrat(app, q) : notFound(),
+      zusammen: () => window.pageParallel ? window.pageParallel(app, q) : notFound()
     };
     (pages[p] || notFound)(q);
     renderShell();
@@ -416,6 +417,7 @@
     s += '<div class="btns" style="margin-top:40px">' + (isUser(r.id) ? '<a class="btn" href="#/neu/' + encodeURIComponent(r.id) + '">' + ic('edit') + 'Bearbeiten</a>' : '') +
       '<button class="btn" data-act="dup" data-id="' + esc(r.id) + '">' + ic('swap') + 'Als Kopie bearbeiten</button>' +
       (/^ds-/.test(r.id) ? '' : '<button class="btn" data-x="share" data-id="' + esc(r.id) + '">' + ic('send') + 'Als Bild teilen</button>') +
+      (r.id === 'mix' ? '' : '<a class="btn" href="#/zusammen?ids=' + encodeURIComponent(r.id) + '">' + ic('pan') + 'Mit anderem Gericht zusammen kochen</a>') +
       '<button class="btn" data-act="del" data-id="' + esc(r.id) + '">' + ic('trash') + (r.example ? 'Beispiel ausblenden' : 'Löschen') + '</button></div></div></div>';
     app.innerHTML = s;
     if (pantry.open) updateIngs(r);
@@ -707,11 +709,11 @@
     const st = r.steps[cook.i], min = stepMin(st), now = stepIngs(r, st), next = r.steps[cook.i + 1];
     const qty = it => esc(fmtQ(it.q == null ? null : it.q * f, it.u)) + ' ' + esc(it.u);
     const nowList = now.map(k => { const [gi, ii] = k.split('-').map(Number); return r.groups[gi].items[ii]; });
-    app.innerHTML = '<div class="cookhead"><a class="btn small" href="#/r/' + encodeURIComponent(r.id) + '">' + ic('x') + 'Beenden</a><b>' + esc(r.title) + '</b>' +
+    app.innerHTML = '<div class="cookhead"><a class="btn small" href="' + (r.id === 'mix' ? '#/zusammen' : '#/r/' + encodeURIComponent(r.id)) + '">' + ic('x') + 'Beenden</a><b>' + esc(r.title) + '</b>' +
       (window.CKCOOKAI ? CKCOOKAI.btn() : '') + (window.CKVOICE ? CKVOICE.cookBtn() : '') + '<span class="wakeind' + (wake ? ' on' : '') + '" id="wakeind" title="Das Display bleibt an, solange der Kochmodus offen ist">' + ic('sun') + '<span>Display bleibt an</span></span></div>' +
       '<div class="cookprog"><i style="--from:' + (cook.i / n * 100) + '%;--to:' + ((cook.i + 1) / n * 100) + '%"></i></div>' +
       '<div class="cookdots" role="tablist" aria-label="Schritte">' + r.steps.map((x, i) => '<button class="' + (i === cook.i ? 'on' : i < cook.i ? 'past' : '') + '" data-act="cookgo" data-i="' + i + '" title="' + esc(x.t) + '" aria-label="Schritt ' + (i + 1) + '">' + (i + 1) + '</button>').join('') + '</div>' +
-      '<div class="cookcols"><div class="cookstep" style="--dir:' + cook.dir + '"><span class="eyebrow">Schritt ' + (cook.i + 1) + ' von ' + n + '</span><h1>' + esc(st.t) + '</h1><p class="cooktext">' + stepText(st.d) + '</p>' +
+      '<div class="cookcols"><div class="cookstep" style="--dir:' + cook.dir + '"><span class="eyebrow">Schritt ' + (cook.i + 1) + ' von ' + n + (r.id === 'mix' && st.at != null ? ' · ab Minute ' + st.at : '') + '</span><h1>' + esc(st.t) + '</h1><p class="cooktext">' + stepText(st.d) + '</p>' +
       (nowList.length ? '<div class="cooknow"><small>Für diesen Schritt</small>' + nowList.map(it => '<div><span>' + esc(it.n) + '</span><b>' + qty(it) + '</b></div>').join('') + '</div>' : '') +
       (min ? '<button class="btn main" style="margin-top:20px" data-act="timer" data-min="' + min + '" data-label="' + esc(st.t) + '">' + ic('timer') + (min >= 90 ? fmtTime(min) : min + ' Min') + ' Timer starten</button>' : '') +
       (next ? '<p class="cooknext"><small>Danach</small>' + esc(next.t) + '</p>' : '') + '</div>' +
