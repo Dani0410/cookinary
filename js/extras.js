@@ -259,7 +259,7 @@
     const m = new Date().getMonth() + 1, sh = seasonMatch(r, SEASON[m]).filter(n => !BASIC_SEASON.some(b => sName(b) === n));
     const es = logOf(r.id);
     return '<div class="sec"><div><h2>Koch-Tagebuch</h2><p class="seclead">' + (es.length ? es.length + '× gekocht, zuletzt am ' + new Date(es[0].at).toLocaleDateString('de-AT') + '.' : 'Noch nie eingetragen.') + '</p></div><button class="btn small" data-x="logadd" data-id="' + esc(r.id) + '">' + ic('check') + 'Heute gekocht</button></div>' +
-      logList(r.id) + '<div class="xcols">' + nutriBox(r) + (sh.length ? '<div class="nutri season"><span>' + ic('leaf') + '<b>Gerade Saison</b></span><p>' + esc(sh.join(', ')) + '</p></div>' : '') + '</div>';
+      logList(r.id) + '<div class="xcols">' + (window.CKNUTRI ? '' : nutriBox(r)) + (sh.length ? '<div class="nutri season"><span>' + ic('leaf') + '<b>Gerade Saison</b></span><p>' + esc(sh.join(', ')) + '</p></div>' : '') + '</div>';
   }
   function cookDoneBox(r) {
     return '<div class="logdone"><b>Ins Koch-Tagebuch?</b><small>Mit Sternen, Notiz und Foto – dann erinnert dich Cookinary später daran.</small><button class="btn main small" data-x="logadd" data-id="' + esc(r.id) + '">' + ic('check') + 'Eintragen</button></div>';

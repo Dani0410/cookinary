@@ -1068,3 +1068,32 @@ body.caion .cookcols { padding-bottom: 260px; }
 .wkt b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wkt small { color: var(--muted); }
 .wkt em { font-style: normal; color: #f59e0b; }
+
+/* ---------- Nährwerttabelle ---------- */
+.nutab { padding: 18px; }
+.nutop { display: flex; flex-wrap: wrap; gap: 18px; align-items: center; margin-bottom: 14px; }
+.nukcal b { font-size: 40px; line-height: 1; font-weight: 800; background: linear-gradient(120deg, var(--a1), var(--a2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.nukcal span { font-weight: 700; margin-left: 4px; }
+.nukcal small { display: block; color: var(--muted); margin-top: 2px; }
+.numac { flex: 1; min-width: 220px; }
+.numacbar { display: flex; height: 12px; border-radius: 8px; overflow: hidden; background: var(--panel2); }
+.numacbar i.f, .numacl .f::before { background: #f59e0b; }
+.numacbar i.c, .numacl .c::before { background: #3b82f6; }
+.numacbar i.p, .numacl .p::before { background: #10b981; }
+.numacl { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; font-size: 13px; color: var(--muted); }
+.numacl span::before { content: ''; display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; }
+.nutab table { width: 100%; border-collapse: collapse; font-size: 15px; }
+.nutab th, .nutab td { padding: 9px 6px; border-bottom: 1px solid var(--line); text-align: left; }
+.nutab thead th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); font-weight: 700; }
+.nutab tbody th { font-weight: 600; }
+.nutab tbody td:nth-child(2) { font-weight: 700; white-space: nowrap; text-align: right; }
+.nutab thead th:nth-child(2) { text-align: right; }
+.nutab tr.sub th { font-weight: 400; padding-left: 20px; color: var(--muted); }
+.nutab td.pct { width: 38%; position: relative; }
+.nutab td.pct i { display: block; height: 8px; border-radius: 6px; background: linear-gradient(90deg, var(--a1), var(--a2)); min-width: 2px; }
+.nutab td.pct span { font-size: 12px; color: var(--muted); }
+.numiss { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: var(--panel2); font-size: 14px; }
+.numiss span { display: flex; gap: 8px; align-items: flex-start; flex: 1; min-width: 200px; }
+.numiss svg { width: 16px; height: 16px; flex: none; margin-top: 2px; color: var(--muted); }
+@media (max-width: 640px) { .nutab td.pct { width: 30%; } .nutab th, .nutab td { padding: 8px 4px; font-size: 14px; } }
+.numacl span { white-space: nowrap; }

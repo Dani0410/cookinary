@@ -434,6 +434,7 @@
       (st.min ? '<button class="btn small tbtn" style="margin-top:10px" data-act="timer" data-min="' + st.min + '" data-label="' + esc(r.title + ': ' + st.t) + '">' + ic('timer') + st.min + ' Min Timer</button>' : '') + '</div></div>').join('') + '</div>';
     if (r.tips && r.tips.length) s += '<div class="sec" style="margin-top:20px"><h2>Tipps</h2></div><div class="cards3">' + r.tips.map((t, i) => '<div class="box reveal" style="--i:' + i + '"><div class="day">' + ic('bulb') + 'Tipp</div><h3>' + esc(t.h) + '</h3><p class="swap">' + esc(t.p) + '</p></div>').join('') + '</div>';
     if (r.swaps && r.swaps.length) s += '<div class="sec"><h2>Varianten</h2></div><div class="cards3">' + r.swaps.map((t, i) => '<div class="box reveal" style="--i:' + i + '"><div class="day">' + ic('swap') + 'Variante</div><h3>' + esc(t.h) + '</h3><p class="swap">' + esc(t.p) + '</p></div>').join('') + '</div>';
+    if (window.CKNUTRI) s += CKNUTRI.section(r);
     if (window.CKX) s += CKX.recipeBox(r);
     const rn = store.get('rnotes', {})[r.id] || {};
     s += '<div class="sec"><div><h2>Meine Notizen</h2><p class="seclead">Wie war es? Was machst du beim nächsten Mal anders? Wird automatisch gespeichert und synchronisiert.</p></div></div>' +
