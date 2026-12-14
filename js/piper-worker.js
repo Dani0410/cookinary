@@ -2,7 +2,7 @@
    Angelehnt an vits-web von diffusionstudio (MIT-Lizenz). Stimme „Thorsten“ von Thorsten Müller (CC0).
    Alle Dateien liegen nach dem einmaligen Laden im Speicher „cookinary-voice“. */
 const VC = 'cookinary-voice';
-let F = null, O = null, session = null, cfg = null, phWasm = null, phData = null;
+let F = null, O = null, session = null, cfg = null, ph = null, phOut = [];
 
 async function cached(url) {
   const c = await caches.open(VC), hit = await c.match(url);
@@ -23,27 +23,28 @@ async function init(files) {
   O.env.wasm.numThreads = 1;
   O.env.wasm.wasmPaths = { 'ort-wasm-simd.wasm': await blobUrl(F.ortWasm, 'application/wasm'), 'ort-wasm.wasm': await blobUrl(F.ortWasm, 'application/wasm') };
   cfg = await (await cached(F.cfg)).json();
-  phWasm = await (await cached(F.phWasm)).arrayBuffer();
-  phData = await (await cached(F.phData)).arrayBuffer();
-  const model = await (await cached(F.model)).arrayBuffer();
-  session = await O.InferenceSession.create(model, { executionProviders: ['wasm'], graphOptimizationLevel: 'all' });
-}
-
-async function phonemes(text) {
-  const out = [];
-  const mod = await createPiperPhonemize({
-    wasmBinary: phWasm.slice(0),
-    getPreloadedPackage: () => phData.slice(0),
-    print: line => { try { out.push(JSON.parse(line).phoneme_ids); } catch (e) { } },
+  const phWasm = await (await cached(F.phWasm)).arrayBuffer();
+  const phData = await (await cached(F.phData)).arrayBuffer();
+  ph = await createPiperPhonemize({
+    wasmBinary: phWasm,
+    getPreloadedPackage: () => phData,
+    print: line => { try { phOut.push(JSON.parse(line).phoneme_ids); } catch (e) { } },
     printErr: () => { },
     locateFile: u => u
   });
-  mod.callMain(['-l', cfg.espeak.voice, '--input', JSON.stringify([{ text }]), '--espeak_data', '/espeak-ng-data']);
-  return [].concat(...out);
+  let model = await (await cached(F.model)).arrayBuffer();
+  session = await O.InferenceSession.create(model, { executionProviders: ['wasm'], graphOptimizationLevel: 'all' });
+  model = null;
+}
+
+function phonemes(text) {
+  phOut = [];
+  ph.callMain(['-l', cfg.espeak.voice, '--input', JSON.stringify([{ text }]), '--espeak_data', '/espeak-ng-data']);
+  return [].concat(...phOut);
 }
 
 async function speak(text, rate) {
-  const ids = await phonemes(text);
+  const ids = phonemes(text);
   if (!ids.length) return new Float32Array(0);
   const inf = cfg.inference || {};
   const feeds = {

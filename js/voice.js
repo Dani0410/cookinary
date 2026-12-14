@@ -85,9 +85,15 @@
     try { await caches.delete(VC); } catch (e) { }
     natUi(); toast('Die natürliche Stimme wurde vom Gerät gelöscht', 'trash');
   }
-  function natCall(m) {
-    return new Promise((res, rej) => { const id = ++nat.n; nat.cbs[id] = d => d.ok ? res(d) : rej(new Error(d.err)); nat.worker.postMessage(Object.assign({ id }, m)); });
+  function natCall(m, ms) {
+    return new Promise((res, rej) => {
+      const id = ++nat.n, w = nat.worker;
+      const t = setTimeout(() => { delete nat.cbs[id]; natKill(); rej(new Error('zu langsam')); }, ms || 20000);
+      nat.cbs[id] = d => { clearTimeout(t); d.ok ? res(d) : rej(new Error(d.err)); };
+      try { w.postMessage(Object.assign({ id }, m)); } catch (e) { clearTimeout(t); delete nat.cbs[id]; rej(e); }
+    });
   }
+  function natKill() { const w = nat.worker; nat.worker = null; nat.ready = null; if (w) { try { w.terminate(); } catch (e) { } } }
   // Stimme starten (Modell aus dem Speicher laden). Läuft im Hintergrund, damit die Seite flüssig bleibt.
   function natStart() {
     if (nat.ready) return nat.ready;
@@ -95,14 +101,14 @@
     nat.worker = new Worker('js/piper-worker.js?' + v);
     nat.worker.onmessage = e => { const cb = nat.cbs[e.data.id]; delete nat.cbs[e.data.id]; if (cb) cb(e.data); };
     nat.worker.onerror = () => { const cbs = nat.cbs; nat.cbs = {}; Object.values(cbs).forEach(cb => cb({ ok: false, err: 'Die Stimme konnte nicht starten' })); };
-    nat.ready = natCall({ type: 'init', files: NFILES }).catch(e => { nat.ready = null; try { nat.worker.terminate(); } catch (x) { } nat.worker = null; throw e; });
+    nat.ready = natCall({ type: 'init', files: NFILES }, 60000).catch(e => { natKill(); throw e; });
     return nat.ready;
   }
   function natSay(list, my) {
     if (!nat.ctx) { const C = window.AudioContext || window.webkitAudioContext; nat.ctx = new C(); }
     if (nat.ctx.state === 'suspended') nat.ctx.resume();
     const rate = store.get('voicerate', 1);
-    const gen = i => natStart().then(() => natCall({ type: 'speak', text: list[i], rate }));
+    const gen = i => natStart().then(() => natCall({ type: 'speak', text: list[i], rate }, 8000 + list[i].length * 120));
     return new Promise(res0 => {
       const res = v => { if (nat.end === res) nat.end = null; res0(v); }; nat.end = res;
       let pending = gen(0);
@@ -115,7 +121,10 @@
           if (!d.pcm || !d.pcm.length) return play(i + 1);
           const buf = nat.ctx.createBuffer(1, d.pcm.length, d.sr); buf.copyToChannel(d.pcm, 0);
           const s = nat.ctx.createBufferSource(); s.buffer = buf; s.connect(nat.ctx.destination);
-          s.onended = () => { if (nat.src === s) nat.src = null; play(i + 1); };
+          let doneOnce = false;
+          const fin = () => { if (doneOnce) return; doneOnce = true; clearTimeout(wd); if (nat.src === s) nat.src = null; play(i + 1); };
+          const wd = setTimeout(() => { if (nat.ctx.state !== 'running') { nat.broken = true; toast('Die Wiedergabe wurde blockiert – ich nehme die Handy-Stimme', 'info'); } try { s.onended = null; s.stop(); } catch (e) { } if (my === run && nat.broken && canSynth) { doneOnce = true; nat.src = null; synthSay(chunks(list.slice(i).join(' ')), my).then(res); } else fin(); }, buf.duration * 1000 / (s.playbackRate.value || 1) + 4000);
+          s.onended = fin;
           nat.src = s; s.start();
         }).catch(e => {
           if (my !== run) return res(false);
@@ -163,7 +172,10 @@
         const u = new SpeechSynthesisUtterance(list[i++]);
         u.lang = voice ? voice.lang : 'de-DE'; if (voice) u.voice = voice;
         u.rate = store.get('voicerate', 1); u.pitch = store.get('voicepitch', 1);
-        u.onend = next; u.onerror = next;
+        let fired = false;
+        const go = () => { if (fired) return; fired = true; clearTimeout(wd); next(); };
+        const wd = setTimeout(() => { if (!synth.speaking) go(); else setTimeout(go, 4000); }, 3000 + u.text.length * 110 / (u.rate || 1));
+        u.onend = go; u.onerror = go;
         synth.speak(u);
       };
       next();

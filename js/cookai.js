@@ -86,7 +86,7 @@
     const my = st.my;
     try {
       const hist = st.hist.slice(-8).map(h => (h.role === 'user' ? 'Nutzer: ' : 'Du: ') + h.text).join('\n');
-      const j = await CKAI.json(SYS, context() + '\n\n' + (hist ? 'Bisheriges Gespräch:\n' + hist + '\n\n' : '') + 'Nutzer sagt jetzt: ' + text, { max: 600 });
+      const j = await Promise.race([new Promise((_, rej) => setTimeout(() => rej(new Error('Die KI antwortet gerade nicht')), 25000)), CKAI.json(SYS, context() + '\n\n' + (hist ? 'Bisheriges Gespräch:\n' + hist + '\n\n' : '') + 'Nutzer sagt jetzt: ' + text, { max: 600 })]);
       st.busy = false; if (my !== st.my || !st.on) return;
       const say = String(j.say || '').trim(), act = String(j.action || 'none');
       st.hist.push({ role: 'user', text }, { role: 'ai', text: say || '(' + act + ')' });
@@ -127,9 +127,10 @@
       st.quiet = 0; setPhase('wait', 'Pausiert – tippe aufs Mikrofon');
     };
     setPhase('listen', 'Hört zu …');
+    r.onstart = () => { clearTimeout(st.wd); st.wd = setTimeout(() => { if (st.rec === r) { try { r.stop(); } catch (e) { } setTimeout(() => { if (st.rec === r) { try { r.abort(); } catch (e) { } if (r.onend) r.onend(); } }, 1500); } }, 15000); };
     try { r.start(); } catch (e) { st.rec = null; setPhase('wait', 'Tippe aufs Mikrofon'); }
   }
-  function stopRec() { const r = st.rec; st.rec = null; if (r) { try { r.abort(); } catch (e) { } } }
+  function stopRec() { clearTimeout(st.wd); const r = st.rec; st.rec = null; if (r) { try { r.abort(); } catch (e) { } } }
 
   /* ---------- Panel ---------- */
   function panel() {
