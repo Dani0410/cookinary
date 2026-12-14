@@ -195,6 +195,16 @@
       '<div class="chatinrow"><textarea id="chatin" rows="2" placeholder="Schreib deine Idee oder Frage … (Enter = senden, Umschalt+Enter = neue Zeile)"></textarea>' + (window.CKVOICE ? CKVOICE.chatBtns('chatin') : '') + '<button class="btn main" type="submit" aria-label="Senden">' + ic('send') + '</button></div></form></section>' +
       '<aside class="lpanel chatside" id="chatside"></aside></div>';
     if (ctxId) $('#chatin').value = 'Wie kann ich dieses Rezept verbessern?';
+    const pa = CK.pendingAsk; CK.pendingAsk = null;
+    if (pa) setTimeout(async () => {
+      ctxId = ''; const sel = $('#chatctx'); if (sel) sel.value = '';
+      const vr = window.CKVORRAT ? CKVORRAT.list() : [], soon = window.CKVORRAT ? CKVORRAT.soon(3) : [];
+      const extra = vr.length ? ' (Zur Info – das habe ich zuhause: ' + vr.join(', ') + (soon.length ? '. Bald verbrauchen: ' + soon.map(x => x.n).join(', ') : '') + '. Schau auch, ob eines meiner Rezepte passt.)' : '';
+      const before = $$('#chatlog .msg.ai').length;
+      await send(pa.text + extra);
+      if ($$('#chatlog .msg.ai').length === before && $('#chatin') && !$('#chatin').value) $('#chatin').value = pa.text;
+      if (pa.voice && window.CKVOICE && !store.get('voicechat', false)) { const m = $$('#chatlog .msg.ai'); if (m.length > before) CKVOICE.say(m[m.length - 1].innerText, { tag: 'chat' }); }
+    }, 60);
     renderSide(); renderLog(); if (window.CKVOICE) CKVOICE.markChat();
     $('#chatctx').addEventListener('change', e => { ctxId = e.target.value; });
     $('#chatin').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(e.target.value); } });

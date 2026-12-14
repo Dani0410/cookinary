@@ -46,7 +46,14 @@
 
   // Anzeigename ohne „frisch“, „getrocknet“ …
   const clean = n => n.replace(/(^|\s)(frische?[sn]?|getrocknete?[sn]?|gemahlene?[sn]?|ganze?|gehackte?|trockene[rn]?|heißes|kaltes|lauwarmes|zimmerwarme?)(?=\s|$)/gi, ' ').replace(/\s+/g, ' ').trim().replace(/^./, c => c.toUpperCase());
-  const get = () => Object.assign({ have: [], basics: true, names: {} }, store.get('vorrat', {}));
+  const get = () => Object.assign({ have: [], basics: true, names: {}, exp: {} }, store.get('vorrat', {}));
+  // Ablaufdaten: Tage bis zum Datum (0 = heute, negativ = abgelaufen)
+  const today0 = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
+  const daysTo = iso => Math.round((new Date(iso + 'T00:00:00') - today0()) / 864e5);
+  const isoIn = n => { const d = today0(); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  const dLabel = n => n < 0 ? 'abgelaufen' : n === 0 ? 'heute' : n === 1 ? 'morgen' : n < 7 ? 'in ' + n + ' Tagen' : n < 14 ? 'in 1 Woche' : 'in ' + Math.round(n / 7) + ' Wochen';
+  const dCls = n => n <= 1 ? 'red' : n <= 3 ? 'amber' : 'ok';
+  function soonList(v, days) { return v.have.filter(k => v.exp && v.exp[k] && daysTo(v.exp[k]) <= days).sort((a, b) => v.exp[a].localeCompare(v.exp[b])); }
   const put = v => store.set('vorrat', v);
 
   // Alle Zutaten aus allen Rezepten, zusammengefasst nach Schlüssel
@@ -85,23 +92,25 @@
   function mine(cat, v) {
     if (!v.have.length) return '';
     const xs = v.have.map(k => ({ k, n: nameOf(cat, v, k) })).sort((a, b) => a.n.localeCompare(b.n, 'de'));
-    return '<div class="vmine"><h4>Mein Vorrat <em>' + xs.length + '</em><small>Tippe auf ×, wenn etwas leer oder abgelaufen ist.</small></h4><div class="vchips">' +
-      xs.map(x => '<span class="vchip on mine">' + esc(x.n) + '<button data-vr="toggle" data-k="' + esc(x.k) + '" aria-label="' + esc(x.n) + ' aus dem Vorrat nehmen" title="Nicht mehr da">×</button></span>').join('') + '</div></div>';
+    const ex = v.exp || {};
+    xs.sort((a, b) => (ex[a.k] ? 0 : 1) - (ex[b.k] ? 0 : 1) || (ex[a.k] || '').localeCompare(ex[b.k] || '') || a.n.localeCompare(b.n, 'de'));
+    return '<div class="vmine"><h4>Mein Vorrat <em>' + xs.length + '</em><small>Tippe auf eine Zutat für ein Ablaufdatum, auf ×, wenn sie leer ist.</small></h4><div class="vchips">' +
+      xs.map(x => { const d = ex[x.k] ? daysTo(ex[x.k]) : null; return '<span class="vchip on mine' + (d != null ? ' exp ' + dCls(d) : '') + '"><button class="vexpb" data-vr="exp" data-k="' + esc(x.k) + '" title="Ablaufdatum">' + esc(x.n) + (d != null ? '<i>' + ic('clock') + dLabel(d) + '</i>' : '') + '</button><button data-vr="toggle" data-k="' + esc(x.k) + '" aria-label="' + esc(x.n) + ' aus dem Vorrat nehmen" title="Nicht mehr da">×</button></span>'; }).join('') + '</div></div>';
   }
 
   function evaluate(cat, v) {
     const have = new Set(v.have);
     const ok = k => { k = cat.canon(k); return ALWAYS(k) || have.has(k) || (v.basics && BASICS.includes(k)); };
     return allRecipes().map(r => {
-      const missing = [], seen = new Set();
+      const missing = [], seen = new Set(), keys = new Set();
       let total = 0;
       r.groups.forEach(g => g.items.forEach(it => ingParts(it.n).forEach(p => {
         if (p.every(a => ALWAYS(a.k))) return;
-        const key = p.map(a => cat.canon(a.k)).join('|');
+        const key = p.map(a => cat.canon(a.k)).join('|'); p.forEach(a => keys.add(cat.canon(a.k)));
         if (seen.has(key)) return; seen.add(key); total++;
         if (!p.some(a => ok(a.k))) missing.push({ n: p.map(a => clean(a.n) || a.n).join(' oder '), it, k: cat.canon(p[0].k) });
       })));
-      return { r, missing, total };
+      return { r, missing, total, keys };
     }).filter(x => x.total).sort((a, b) => a.missing.length - b.missing.length || b.total - a.total || a.r.title.localeCompare(b.r.title, 'de'));
   }
 
@@ -117,7 +126,14 @@
   function results(cat, v) {
     const all = evaluate(cat, v);
     const ready = all.filter(x => !x.missing.length), near = all.filter(x => x.missing.length && x.missing.length <= 2), far = all.filter(x => x.missing.length > 2);
-    let s = '<div class="vsum"><div><b>' + ready.length + '</b><span>sofort kochbar</span></div><div><b>' + near.length + '</b><span>fehlt 1–2 Zutaten</span></div></div>';
+    const soon = soonList(v, 3);
+    let s = '';
+    if (soon.length) {
+      const use = all.filter(x => soon.some(k => x.keys.has(k))).sort((a, b) => a.missing.length - b.missing.length || soon.filter(k => b.keys.has(k)).length - soon.filter(k => a.keys.has(k)).length).slice(0, 3);
+      s += '<div class="vsoon"><h3>' + ic('clock') + 'Bald verbrauchen</h3><div class="vchips">' + soon.map(k => { const d = daysTo(v.exp[k]); return '<span class="vchip exp ' + dCls(d) + '">' + esc(nameOf(cat, v, k)) + '<i>' + dLabel(d) + '</i></span>'; }).join('') + '</div>' +
+        (use.length ? '<small>Damit kannst du das verwerten:</small>' + use.map(resultRow).join('') : '<small>Keins deiner Rezepte passt gerade – frag im Chat nach einer Idee.</small>') + '</div>';
+    }
+    s += '<div class="vsum"><div><b>' + ready.length + '</b><span>sofort kochbar</span></div><div><b>' + near.length + '</b><span>fehlt 1–2 Zutaten</span></div></div>';
     if (!v.have.length) s += '<div class="note" style="margin-top:14px">Hake unten an, was du zuhause hast – dann siehst du hier, was du daraus kochen kannst.</div>';
     if (ready.length) s += '<h3 class="vh">Sofort kochbar</h3>' + ready.map(resultRow).join('');
     if (near.length) s += '<h3 class="vh">Fehlt nur wenig</h3>' + (window.CKAI && !CKAI.ready() ? '<p class="sidenote vaihint">' + ic('sparkles') + 'Tipp: Mit einem Gemini-Schlüssel (unter <a class="term" href="#/erstellen">Rezepte erstellen</a>) prüft die KI, ob es auch ohne die fehlenden Zutaten geht oder was du stattdessen nehmen kannst.</p>' : '') + near.map(resultRow).join('');
@@ -147,7 +163,21 @@
     $('#vcount').textContent = v.have.length ? v.have.length + ' im Vorrat' : '';
   }
 
+  function expDialog(k) {
+    const v = get(), cat = catalog(), cur = v.exp && v.exp[k];
+    CK.openOverlay('<div class="modal small"><div class="mhead"><div><span class="eyebrow">Ablaufdatum</span><h2>' + esc(nameOf(cat, v, k)) + '</h2></div><button class="iconbtn flat" data-act="close" aria-label="Schließen">' + ic('x') + '</button></div>' +
+      '<p class="sidenote">Wann läuft es ab? Cookinary erinnert dich und schlägt passende Rezepte vor.</p>' +
+      '<div class="vexpq">' + [[0, 'Heute'], [1, 'Morgen'], [3, 'In 3 Tagen'], [7, 'In 1 Woche'], [14, 'In 2 Wochen'], [30, 'In 1 Monat']].map(([d, l]) => '<button class="btn small" data-vr="expset" data-k="' + esc(k) + '" data-d="' + d + '">' + l + '</button>').join('') + '</div>' +
+      '<div class="vexpp"><input type="date" id="vexpd" value="' + (cur || '') + '" min="' + isoIn(-30) + '"><button class="btn main small" data-vr="expset" data-k="' + esc(k) + '" data-d="pick">Übernehmen</button></div>' +
+      (cur ? '<button class="linkbtn" data-vr="expset" data-k="' + esc(k) + '" data-d="none">Datum entfernen</button>' : '') + '</div>');
+  }
+
   window.CKVORRAT = {
+    list() { const v = get(), cat = catalog(); return v.have.map(k => nameOf(cat, v, k)); },
+    // Für den Wochenvorschlag: wie viel fehlt je Rezept, nutzt es bald Ablaufendes?
+    match() { const cat = catalog(), v = get(), soon = soonList(v, 5), o = {}; evaluate(cat, v).forEach(x => { o[x.r.id] = { missing: x.missing.length, soon: soon.some(k => x.keys.has(k)) }; }); return o; },
+    // Für die Startseite: was bald abläuft
+    soon(days) { const v = get(), cat = catalog(); return soonList(v, days == null ? 2 : days).map(k => ({ k, n: nameOf(cat, v, k), d: daysTo(v.exp[k]), label: dLabel(daysTo(v.exp[k])) })); },
     // Für die Einkaufsliste: hast du diese Zutat laut Vorrat schon?
     checker() {
       const cat = catalog(), v = get(), have = new Set(v.have);
@@ -156,7 +186,7 @@
     always(n) { return ingParts(n).every(p => p.some(a => ALWAYS(a.k))); },
     // Beim Abhaken im Einkauf: gibt die neu gemerkten Schlüssel zurück
     add(names) { const cat = catalog(), v = get(), before = v.have.slice(); addNames(names, cat, v); put(v); return v.have.filter(k => !before.includes(k)); },
-    remove(keys) { const v = get(); v.have = v.have.filter(k => !keys.includes(k)); put(v); },
+    remove(keys) { const v = get(); v.have = v.have.filter(k => !keys.includes(k)); keys.forEach(k => { if (v.exp) delete v.exp[k]; }); put(v); },
     // Nach dem Kochen: Zutaten des Rezepts, die im Vorrat stehen
     usedBox(r) {
       const cat = catalog(), v = get(), ks = [];
@@ -201,14 +231,23 @@
     if (act === 'toggle' || act === 'have') {
       const k = el.dataset.k, i = v.have.indexOf(k);
       if (act === 'have' || i < 0) { if (i < 0) v.have.push(k); if (act === 'have') toast('Als vorhanden markiert', 'check'); }
-      else v.have.splice(i, 1);
+      else { v.have.splice(i, 1); if (v.exp) delete v.exp[k]; }
       put(v); render();
+    }
+    if (act === 'exp') { expDialog(el.dataset.k); return; }
+    if (act === 'expset') {
+      const k = el.dataset.k, val = el.dataset.d === 'pick' ? ($('#vexpd') || {}).value : el.dataset.d === 'none' ? '' : isoIn(+el.dataset.d);
+      if (el.dataset.d === 'pick' && !val) return;
+      v.exp = v.exp || {}; if (val) v.exp[k] = val; else delete v.exp[k];
+      put(v); CK.closeOverlay(); if ($('#vresults')) render(); else CK.refresh();
+      if (val) toast(nameOf(catalog(), v, k) + ': läuft ' + dLabel(daysTo(val)) + ' ab', 'clock');
+      return;
     }
     if (act === 'addq') { const f = $('#vqform'); if (f) f.requestSubmit(); return; }
     if (act === 'used') { el.classList.toggle('on'); const b = $('[data-vr="useddone"]'); if (b) b.disabled = !$$('.vused .vchip.on').length; return; }
     if (act === 'useddone') {
       const ks = $$('.vused .vchip.on').map(b => b.dataset.k); if (!ks.length) return;
-      v.have = v.have.filter(k => !ks.includes(k)); put(v);
+      v.have = v.have.filter(k => !ks.includes(k)); ks.forEach(k => { if (v.exp) delete v.exp[k]; }); put(v);
       const box = $('.vused'); if (box) box.innerHTML = '<p class="vused-ok">' + ic('check') + ks.length + ' Zutat' + (ks.length === 1 ? '' : 'en') + ' aus dem Vorrat genommen.</p>';
       return;
     }

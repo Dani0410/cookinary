@@ -211,7 +211,7 @@
   ];
   const LOGO = '<svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="14" fill="url(#ag)"/><g class="steam"><path d="M18 14c-2 2 2 3 0 6M25 12c-2 2 2 4 0 7" fill="none" stroke="#fff" stroke-opacity=".85" stroke-width="2.2" stroke-linecap="round"/></g><path d="M30 19c0-5 4-8 9-8 0 5-3 8-9 8z" fill="#fff" fill-opacity=".9"/><path d="M11 24h26v6a8 8 0 0 1-8 8H19a8 8 0 0 1-8-8z" fill="#fff"/><path d="M7 25h34" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg>';
   // „Mehr“-Menü am Handy: alles, was nicht in die untere Leiste passt
-  const MORE = [['vorrat', 'pot', 'Was koche ich?', 'Mit dem, was da ist'], ['teig', 'pizza', 'Teig', 'Rechner & Zeitplan'], ['erstellen', 'sparkles', 'Rezepte erstellen', 'Mit KI'], ['grundlagen', 'learn', 'Grundlagen', 'Techniken & Wissen'], ['zusammen', 'pan', 'Zusammen kochen', 'Mehrere Gerichte']];
+  const MORE = [['vorrat', 'pot', 'Was koche ich?', 'Mit dem, was da ist'], ['teig', 'pizza', 'Teig', 'Rechner & Zeitplan'], ['erstellen', 'sparkles', 'Rezepte erstellen', 'Mit KI'], ['grundlagen', 'learn', 'Grundlagen', 'Techniken & Wissen'], ['zusammen', 'pan', 'Zusammen kochen', 'Mehrere Gerichte'], ['rueckblick', 'chart', 'Koch-Rückblick', 'Deine Küche in Zahlen']];
   function openMore() {
     const st = window.CKSYNC ? CKSYNC.state() : 'off', info = window.CKSYNC && CKSYNC.info ? CKSYNC.info() : '';
     openOverlay('<div class="modal msheet"><span class="mgrab"></span>' +
@@ -276,7 +276,8 @@
       sync: () => window.pageSync ? window.pageSync(app) : notFound(),
       teig: () => window.pageTeig ? window.pageTeig(app, q, a) : notFound(),
       vorrat: () => window.pageVorrat ? window.pageVorrat(app, q) : notFound(),
-      zusammen: () => window.pageParallel ? window.pageParallel(app, q) : notFound()
+      zusammen: () => window.pageParallel ? window.pageParallel(app, q) : notFound(),
+      rueckblick: () => window.pageStats ? window.pageStats(app, q) : notFound()
     };
     (pages[p] || notFound)(q);
     renderShell();
@@ -298,6 +299,16 @@
   }
 
   /* ---------- Start ---------- */
+  // Bereiche der Startseite: Reihenfolge und Sichtbarkeit sind einstellbar
+  const START_SEC = { ask: 'KI-Koch fragen', hero: 'Große Bilder oben', tiles: 'Schnellzugriff-Kacheln', week: 'Deine Woche', extra: 'Zuletzt gekocht, Saison', wissen: 'Kochwissen-Laufband', favs: 'Deine Favoriten', all: 'Alle Rezepte' };
+  function startOrder() { const o = store.get('startorder', []).filter(k => START_SEC[k]); Object.keys(START_SEC).forEach(k => { if (!o.includes(k)) o.splice(Object.keys(START_SEC).indexOf(k), 0, k); }); return o; }
+  function startEditHtml() {
+    const o = startOrder(), hid = store.get('starthide', []);
+    return '<div class="modal small"><div class="mhead"><div><span class="eyebrow">Startseite</span><h2>Anpassen</h2></div><button class="iconbtn flat" data-act="close" aria-label="Schließen">' + ic('x') + '</button></div>' +
+      '<p class="sidenote">Was soll oben stehen, was brauchst du nicht?</p><div class="sord">' +
+      o.map((k, i) => '<div class="sordrow' + (hid.includes(k) ? ' off' : '') + '"><label><input type="checkbox" data-act="starttog" data-k="' + k + '"' + (hid.includes(k) ? '' : ' checked') + '>' + START_SEC[k] + '</label><button class="iconbtn flat" data-act="startmv" data-k="' + k + '" data-d="-1" aria-label="Nach oben"' + (i ? '' : ' disabled') + '>' + ic('left') + '</button><button class="iconbtn flat" data-act="startmv" data-k="' + k + '" data-d="1" aria-label="Nach unten"' + (i < o.length - 1 ? '' : ' disabled') + '>' + ic('right') + '</button></div>').join('') +
+      '</div><div class="btns"><button class="btn" data-act="startreset">Standard</button><button class="btn main" data-act="close">Fertig</button></div></div>';
+  }
   function pageStart() {
     const h = new Date().getHours();
     const hello = h < 11 ? 'Guten Morgen' : h < 17 ? 'Hallo' : 'Guten Abend';
@@ -308,23 +319,29 @@
     const mon = monday(new Date());
     const plan = store.get('plan', {});
     let s = '<h1 class="hello">' + hello + '! <span class="grad-text">Was kochen wir heute?</span></h1>';
+    const part = {}; let cur = 'top';
+    const cut = k => { part[cur] = (part[cur] || '') + s; s = ''; cur = k; };
+    cut('top');
     const lastBk = Math.max(store.get('lastbackup', 0), store.get('bklater', 0) - 23 * 864e5), first = store.get('firstuse', 0) || (store.set('firstuse', Date.now()), Date.now());
     if (Date.now() - Math.max(lastBk, first) > 30 * 864e5) s += '<div class="bkbanner">' + ic('download') + '<span><b>Zeit für eine Sicherung</b><small>' + (store.get('lastbackup', 0) ? 'Die letzte ist über einen Monat her.' : 'Du hast noch nie eine Sicherungsdatei gespeichert.') + ' Zusätzlich zur Sync – falls einmal etwas schiefgeht.</small></span><button class="btn main small" data-act="bkdo">Jetzt sichern</button><button class="btn small" data-act="bklater">Später</button></div>';
+    cut('hero');
     if (heroR.length) {
       s += '<section class="hero">' + heroR.map((r, i) => '<div class="slide' + (i ? '' : ' on') + '">' + (pic(r) ? '<img ' + pic(r) + ' alt="">' : '<div class="slide-bg" style="--c1:' + esc(r.c1) + ';--c2:' + esc(r.c2) + '"><span>' + esc(r.emoji) + '</span></div>') +
         '<div class="slide-text"><span class="eyebrow">' + esc(r.kind) + ' · ' + fmtTime(r.time) + '</span><h1>' + esc(r.title) + '</h1><p>' + esc(r.desc) + '</p>' +
         '<div class="btns"><a class="btn main" href="#/r/' + encodeURIComponent(r.id) + '">Rezept ansehen</a><a class="btn glass" href="#/koch/' + encodeURIComponent(r.id) + '">' + ic('play') + 'Kochen</a></div></div></div>').join('') +
         (heroR.length > 1 ? '<div class="dots">' + heroR.map((r, i) => '<button class="dot' + (i ? '' : ' on') + '" data-act="slide" data-i="' + i + '" aria-label="Bild ' + (i + 1) + '"></button>').join('') + '</div>' : '') + '</section>';
     }
+    cut('tiles');
     const tiles = [
       ['rezepte', 'book', 'Rezepte', rs.length + ' im Kochbuch'], ['vorrat', 'pot', 'Was koche ich?', 'Rezepte aus deinem Vorrat'], ['erstellen', 'sparkles', 'Rezepte erstellen', 'Mit KI verbessern & erfinden'],
       ['planer', 'calendar', 'Wochenplaner', 'Was gibt es wann?'], ['einkauf', 'cart', 'Einkaufsliste', shopOpen ? shopOpen + ' offen' : 'Alles erledigt'],
       ['grundlagen', 'learn', 'Grundlagen', 'Techniken, Schnitte, Hitze'], ['neu', 'plus', 'Rezept hinzufügen', 'Eigenes Rezept eintragen'],
-      ['teig', 'pizza', 'Teig', 'Rechner, Zeitplan, Versuche']];
+      ['teig', 'pizza', 'Teig', 'Rechner, Zeitplan, Versuche'], ['zusammen', 'pan', 'Zusammen kochen', 'Mehrere Gerichte, ein Ablauf'], ['rueckblick', 'chart', 'Koch-Rückblick', 'Deine Küche in Zahlen']];
     s += '<div class="tiles">' + tiles.map((t, i) => '<a class="tile reveal" style="--i:' + i + '" href="#/' + t[0] + '"><span class="ti">' + ic(t[1]) + '</span><span><b>' + t[2] + '</b><small>' + t[3] + '</small></span></a>').join('') + '</div>';
     if (rs.every(r => r.example)) {
       s += '<div class="note reveal" style="margin-top:22px">Hier stehen gerade nur <b>Beispielrezepte</b>. Füge über <a class="term" href="#/neu">Rezept hinzufügen</a> deine eigenen hinzu oder lass dir im <a class="term" href="#/erstellen">Chat</a> eins erstellen. Beispiele kannst du auf der Rezeptseite ausblenden.</div>';
     }
+    cut('week');
     s += '<div class="sec"><div><h2>Deine Woche</h2></div><a href="#/planer">Zum Planer →</a></div><div class="wstrip">';
     for (let i = 0; i < 7; i++) {
       const d = addDays(mon, i), k = iso(d), items = plan[k] || [];
@@ -335,11 +352,22 @@
     }
     s += '</div>';
     const mq = TECHS.map(t => '<a href="#/technik/' + t.id + '">' + ic(t.icon) + esc(t.name) + '</a>').concat(rs.map(r => '<a href="#/r/' + encodeURIComponent(r.id) + '"><span class="dotg"></span>' + esc(r.title) + '</a>')).join('');
+    cut('extra');
     if (window.CKX) s += CKX.startBox();
+    cut('wissen');
     s += '<div class="sec"><div><h2>Kochwissen</h2><p class="seclead">Techniken und Rezepte auf einen Klick.</p></div><a href="#/grundlagen">Grundlagen →</a></div><div class="marquee"><div>' + mq + mq + '</div></div>';
+    cut('favs');
     if (f.length) s += '<div class="sec"><h2>Deine Favoriten</h2><a href="#/rezepte?f=fav">Alle →</a></div><div class="row">' + rs.filter(r => f.includes(r.id)).map((r, i) => card(r, i)).join('') + '</div>';
+    cut('all');
     s += '<div class="sec"><h2>Alle Rezepte</h2><a href="#/rezepte">Zur Übersicht →</a></div><div class="row wide-row">' + rs.slice().reverse().map((r, i) => card(r, i, true)).join('') + '</div>';
-    app.innerHTML = s;
+    cut('');
+    // Frag den KI-Koch + was bald abläuft
+    const soon = window.CKVORRAT ? CKVORRAT.soon(2) : [];
+    part.ask = '<form class="startask reveal" id="startask" autocomplete="off">' + ic('sparkles') + '<input id="startin" placeholder="Frag den KI-Koch: Was koche ich heute mit …?" enterkeyhint="send">' + (window.CKVOICE ? CKVOICE.chatBtns('startin') : '') + '<button class="btn main" type="submit" aria-label="Fragen">' + ic('send') + '</button></form>' +
+      (soon.length ? '<a class="soonbar reveal" href="#/vorrat">' + ic('clock') + '<span><b>Bald verbrauchen:</b> ' + soon.slice(0, 4).map(x => esc(x.n) + ' <em>(' + x.label + ')</em>').join(', ') + (soon.length > 4 ? ' …' : '') + '</span><i>Rezepte →</i></a>' : '');
+    const ord = startOrder(), hid = store.get('starthide', []);
+    app.innerHTML = part.top + ord.filter(k => !hid.includes(k)).map(k => part[k] || '').join('') +
+      '<div class="startedit"><button class="btn small" data-act="startedit">' + ic('edit') + 'Startseite anpassen</button></div>';
     if (heroR.length > 1) {
       let cur = 0;
       const go = i => { cur = i; $$('.slide').forEach((e, j) => e.classList.toggle('on', j === i)); $$('.dot').forEach((e, j) => e.classList.toggle('on', j === i)); };
@@ -868,6 +896,14 @@
     if (ok) { const cb = s0.li.querySelector('input[type=checkbox]'); if (cb) { cb.click(); if (navigator.vibrate) navigator.vibrate(15); } }
   }, { passive: true });
 
+  document.addEventListener('submit', e => {
+    if (e.target.id !== 'startask') return;
+    e.preventDefault();
+    const t = $('#startin').value.trim(); if (!t) { $('#startin').focus(); return; }
+    CK.pendingAsk = { text: t, voice: !e.submitter };
+    location.hash = '#/erstellen';
+  });
+
   /* ---------- Planer ---------- */
   let planView = store.get('planview', 'week'), planCur = new Date(), planSel = todayIso();
   function pagePlan(q) {
@@ -916,7 +952,7 @@
       '<form data-form="plannote"><input class="dpinput" id="pnote" placeholder="Notiz, z. B. Reste essen" autocomplete="off"></form>' +
       '<button class="btn small" data-act="weekshop">' + ic('cart') + 'Zutaten dieser Woche einkaufen</button></aside>';
     app.innerHTML = '<span class="eyebrow">Planen</span><h1>Wochenplaner</h1><p class="lead">Plane deine Gerichte. Ziehe sie per Maus auf einen anderen Tag, um sie zu verschieben.</p>' +
-      '<div class="pbar"><div class="pnav"><button class="iconbtn flat" data-act="pnav" data-d="-1" aria-label="Zurück">' + ic('left') + '</button><button class="btn small" data-act="ptoday">Heute</button><button class="iconbtn flat" data-act="pnav" data-d="1" aria-label="Weiter">' + ic('right') + '</button><h2 class="ptitle">' + esc(title) + '</h2></div>' +
+      '<div class="pbar"><div class="pnav"><button class="iconbtn flat" data-act="pnav" data-d="-1" aria-label="Zurück">' + ic('left') + '</button><button class="btn small" data-act="ptoday">Heute</button><button class="btn small main" data-wk="open" data-w="' + iso(monday(planCur)) + '">' + ic('sparkles') + 'Woche vorschlagen</button><button class="iconbtn flat" data-act="pnav" data-d="1" aria-label="Weiter">' + ic('right') + '</button><h2 class="ptitle">' + esc(title) + '</h2></div>' +
       '<div class="seg small"><button data-act="pview" data-v="week" class="' + (planView === 'week' ? 'on' : '') + '">Woche</button><button data-act="pview" data-v="month" class="' + (planView === 'month' ? 'on' : '') + '">Monat</button></div></div>' +
       '<div class="pwrap"><div>' + body + '</div>' + panel + '</div>';
   }
@@ -1341,6 +1377,10 @@
         try { await navigator.clipboard.writeText(text); toast('Liste kopiert – z. B. in WhatsApp einfügen', 'check'); } catch (e) { toast('Teilen ging leider nicht', 'info'); }
       },
       shoporder() { openOverlay(shopOrderHtml()); },
+      startedit() { openOverlay(startEditHtml()); },
+      starttog() { const h = store.get('starthide', []), k = el.dataset.k; store.set('starthide', el.checked ? h.filter(x => x !== k) : h.concat(k)); rerender(); openOverlay(startEditHtml()); },
+      startmv() { const o = startOrder(), i = o.indexOf(el.dataset.k), j = i + +el.dataset.d; if (i < 0 || j < 0 || j >= o.length) return; [o[i], o[j]] = [o[j], o[i]]; store.set('startorder', o); rerender(); openOverlay(startEditHtml()); },
+      startreset() { store.set('startorder', []); store.set('starthide', []); rerender(); openOverlay(startEditHtml()); },
       sordmv() { const o = shopOrder(), i = o.indexOf(el.dataset.c), j = i + +el.dataset.d; if (i < 0 || j < 0 || j >= o.length) return; [o[i], o[j]] = [o[j], o[i]]; store.set('shoporder', o); if (curPath()[0] === 'einkauf') rerender(); openOverlay(shopOrderHtml()); },
       sordreset() { store.set('shoporder', SHOP_DEF); if (curPath()[0] === 'einkauf') rerender(); openOverlay(shopOrderHtml()); },
       selday() { if (e.target.closest('a,button,.cpill,.wnote')) return; planSel = el.dataset.day; rerender(); },
@@ -1456,7 +1496,7 @@
     setTimeout(check, 2000);
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
   }
-  window.CK = { ask, pic, $, $$, esc, store, ic, mini, card, ingKey, ingParts, allRecipes, getR, saveUserRecipe, normalizeRecipe, toast, onLeave, ingLine, fmtQ, fmtTime, iso, openOverlay, closeOverlay, startTimer, timers: () => timers.filter(t => !t.done).map(t => ({ label: t.label, left: Math.max(0, Math.round((t.end - Date.now()) / 1000)) })), addToShop, planAdd, refresh: () => rerender(), renderShell: () => renderShell() };
+  window.CK = { ask, pic, $, $$, esc, store, ic, mini, card, ingKey, ingParts, allRecipes, getR, saveUserRecipe, normalizeRecipe, toast, onLeave, ingLine, fmtQ, fmtTime, iso, openOverlay, closeOverlay, startTimer, planAdd, monday, addDays, todayIso, timers: () => timers.filter(t => !t.done).map(t => ({ label: t.label, left: Math.max(0, Math.round((t.end - Date.now()) / 1000)) })), addToShop, planAdd, refresh: () => rerender(), renderShell: () => renderShell() };
   document.addEventListener('DOMContentLoaded', route);
   if (document.readyState !== 'loading') setTimeout(route, 0);
 })();

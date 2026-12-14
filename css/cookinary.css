@@ -983,3 +983,88 @@ body.caion .cookcols { padding-bottom: 260px; }
 .mixtl small { display: block; color: var(--muted); }
 .mixtl em { font-style: normal; font-size: 12px; color: var(--muted); white-space: nowrap; }
 .mixat { font-weight: 800; color: var(--c); min-width: 34px; }
+
+/* ---------- Ablaufdaten im Vorrat ---------- */
+.vchip.mine .vexpb { border: 0; background: none; color: inherit; font: inherit; padding: 0; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.vchip.exp i { font-style: normal; font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; gap: 3px; padding: 2px 6px; border-radius: 999px; background: rgba(0,0,0,.18); }
+.vchip.exp i svg { width: 11px; height: 11px; }
+.vchip.exp.red { border-color: #ef4444; } .vchip.exp.red i { background: #ef4444; color: #fff; }
+.vchip.exp.amber { border-color: #f59e0b; } .vchip.exp.amber i { background: #f59e0b; color: #1a1a1a; }
+.vsoon { margin-bottom: 16px; padding: 14px; border-radius: 16px; border: 1px solid color-mix(in srgb, #f59e0b 50%, transparent); background: color-mix(in srgb, #f59e0b 9%, transparent); }
+.vsoon h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font-size: 17px; }
+.vsoon h3 svg { width: 18px; height: 18px; color: #f59e0b; }
+.vsoon > small { display: block; margin: 12px 0 6px; color: var(--muted); }
+.vexpq { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0; }
+.vexpp { display: flex; gap: 8px; margin-bottom: 10px; }
+.vexpp input { flex: 1; min-width: 0; padding: 9px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel2); color: var(--ink); font: inherit; }
+
+/* ---------- Startseite: KI-Frage, Bald verbrauchen, Anpassen ---------- */
+.startask { display: flex; align-items: center; gap: 8px; margin: 4px 0 18px; padding: 6px 6px 6px 14px; border-radius: 18px; border: 1px solid var(--line); background: var(--panel); }
+.startask > svg { width: 20px; height: 20px; color: var(--a1); flex: none; }
+.startask input { flex: 1; min-width: 0; border: 0; background: none; color: var(--ink); font: inherit; font-size: 16px; padding: 10px 4px; outline: none; }
+.startask .btn { padding: 10px 12px; }
+.soonbar { display: flex; align-items: center; gap: 10px; margin: -6px 0 18px; padding: 11px 14px; border-radius: 14px; border: 1px solid color-mix(in srgb, #f59e0b 50%, transparent); background: color-mix(in srgb, #f59e0b 10%, transparent); color: var(--ink); text-decoration: none; }
+.soonbar > svg { width: 18px; height: 18px; color: #f59e0b; flex: none; }
+.soonbar span { flex: 1; min-width: 0; font-size: 14px; }
+.soonbar em { font-style: normal; color: var(--muted); }
+.soonbar i { font-style: normal; font-weight: 700; font-size: 13px; color: #f59e0b; white-space: nowrap; }
+.startedit { display: flex; justify-content: center; margin: 30px 0 10px; }
+.sordrow label { flex: 1; display: flex; align-items: center; gap: 10px; font-weight: 600; cursor: pointer; }
+.sordrow label input { width: 18px; height: 18px; accent-color: var(--a1); }
+.sordrow.off label { opacity: .5; }
+
+/* ---------- Kochmodus im Querformat (Tablet & Handy quer) ---------- */
+@media (orientation: landscape) and (min-width: 700px) and (max-width: 1180px) {
+  .cookcols { grid-template-columns: minmax(0, 1fr) 320px !important; gap: 24px; }
+  .cookstep h1 { font-size: clamp(28px, 3.6vw, 40px); }
+  .cookstep .cooktext { font-size: clamp(19px, 2.2vw, 24px); line-height: 1.55; }
+  .cookings { position: sticky; top: 12px; max-height: calc(100vh - 130px); overflow-y: auto; border: 1px solid var(--line); border-radius: 16px; padding: 4px 10px; }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .cookcols { grid-template-columns: minmax(0, 1fr) 280px !important; gap: 16px; }
+  .cookstep h1 { font-size: 24px; margin: 4px 0 6px; }
+  .cookstep .cooktext { font-size: 17px; }
+  .cookings { max-height: calc(100vh - 110px); overflow-y: auto; }
+  .cooknext { display: none; }
+}
+
+/* ---------- Koch-Rückblick ---------- */
+.stseg { margin: 4px 0 18px; }
+.stnums { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+.stnums div { padding: 16px; border-radius: 16px; background: var(--panel); border: 1px solid var(--line); }
+.stnums b { display: block; font-size: 30px; line-height: 1.1; background: linear-gradient(120deg, var(--a1), var(--a2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.stnums span { color: var(--muted); font-size: 13px; }
+.sttop { display: grid; gap: 8px; }
+.sttopr { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 14px; background: var(--panel); border: 1px solid var(--line); color: var(--ink); text-decoration: none; }
+.sttopr > span:last-child { flex: 1; min-width: 0; }
+.sttopr b { display: block; }
+.sttopr small { color: var(--muted); }
+.strank { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; background: var(--panel2); flex: none; }
+.sttopr:first-child .strank { background: linear-gradient(120deg, var(--a1), var(--a2)); color: #fff; }
+.stcols { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 22px; }
+.stcols h3 { margin: 0 0 12px; }
+@media (max-width: 760px) { .stcols { grid-template-columns: 1fr; } }
+.stbars { display: grid; grid-template-columns: repeat(12, 1fr); gap: 4px; height: 150px; align-items: end; }
+.stbars div { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; position: relative; }
+.stbars i { width: 100%; max-width: 22px; min-height: 2px; border-radius: 6px 6px 2px 2px; background: linear-gradient(180deg, var(--a1), var(--a2)); }
+.stbars em { font-style: normal; font-size: 11px; font-weight: 700; margin-bottom: 2px; order: -1; }
+.stbars small { font-size: 10px; color: var(--muted); margin-top: 4px; }
+.stkind { display: grid; grid-template-columns: 110px 1fr 28px; align-items: center; gap: 8px; margin: 6px 0; font-size: 14px; }
+.stkind i { height: 10px; border-radius: 6px; background: var(--panel2); overflow: hidden; }
+.stkind i b { display: block; height: 100%; border-radius: 6px; background: linear-gradient(90deg, var(--a1), var(--a2)); }
+.stkind em { font-style: normal; text-align: right; color: var(--muted); }
+
+/* ---------- Woche vorschlagen ---------- */
+.wkopts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 12px 0; }
+.wkopts label { display: flex; align-items: center; gap: 6px; font-weight: 600; }
+.wkopts select, .wkopts input { padding: 9px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel2); color: var(--ink); font: inherit; }
+.wkopts input { flex: 1; min-width: 180px; }
+.wktip { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--a1) 10%, transparent); }
+.wktip svg { width: 18px; height: 18px; flex: none; color: var(--a1); margin-top: 2px; }
+.wklist { display: grid; gap: 6px; margin: 10px 0 14px; }
+.wkrow { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 12px; background: var(--panel2); }
+.wkday { font-weight: 800; width: 26px; color: var(--a1); }
+.wkt { flex: 1; min-width: 0; }
+.wkt b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wkt small { color: var(--muted); }
+.wkt em { font-style: normal; color: #f59e0b; }
