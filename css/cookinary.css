@@ -937,3 +937,15 @@ body.caion .cookcols { padding-bottom: 260px; }
 .dlog p { margin: 2px 0; }
 .dlog small { color: var(--muted); }
 .diag .linkbtn { margin-top: 8px; }
+
+/* Einkaufsliste: Reihenfolge und Wischen */
+.sord { display: grid; gap: 6px; margin: 10px 0 14px; }
+.sordrow { display: flex; align-items: center; gap: 6px; padding: 8px 10px; border-radius: 12px; background: var(--panel2); }
+.sordrow span { flex: 1; display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.sordrow span svg { width: 18px; height: 18px; color: var(--accent); }
+.sordrow .iconbtn svg { transform: rotate(90deg); }
+.sordrow .iconbtn[disabled] { opacity: .3; }
+.li { transition: transform .18s ease, background .18s; touch-action: pan-y; }
+.li.swok { background: color-mix(in srgb, var(--accent) 18%, transparent); }
+.shophint { margin-top: 14px; }
+@media (min-width: 901px) { .shophint { display: none; } }

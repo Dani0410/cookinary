@@ -807,6 +807,22 @@
     return n;
   }
   let shopView = store.get('shopview', 'cat');
+  // Bereiche in der Reihenfolge, wie man durch den Laden geht (einstellbar)
+  const SHOP_DEF = ['gemuese', 'brot', 'fleisch', 'milch', 'vorrat', 'gewuerz', 'sonst'];
+  function shopOrder() { const o = store.get('shoporder', SHOP_DEF).filter(c => SHOP_CATS[c]); Object.keys(SHOP_CATS).forEach(c => { if (!o.includes(c)) o.push(c); }); return o; }
+  function shopText() {
+    const list = store.get('shop', []).filter(x => !x.done);
+    const line = x => '• ' + ((x.q != null ? fmtQ(x.q, x.u) + ' ' : '') + (x.u ? x.u + ' ' : '')).trim() + (x.q != null || x.u ? ' ' : '') + x.n;
+    return 'Einkaufsliste' + nl2 + shopOrder().filter(c => list.some(x => x.cat === c)).map(c => SHOP_CATS[c].name + ':' + nl1 + list.filter(x => x.cat === c).map(line).join(nl1)).join(nl2) + (list.some(x => !SHOP_CATS[x.cat]) ? nl2 + list.filter(x => !SHOP_CATS[x.cat]).map(line).join(nl1) : '');
+  }
+  const nl1 = '\n', nl2 = '\n\n';
+  function shopOrderHtml() {
+    const o = shopOrder();
+    return '<div class="modal small"><div class="mhead"><div><span class="eyebrow">Einkaufsliste</span><h2>Reihenfolge im Laden</h2></div><button class="iconbtn flat" data-act="close" aria-label="Schließen">' + ic('x') + '</button></div>' +
+      '<p class="sidenote">So sortiert, wie du durch deinen Supermarkt gehst – dann musst du nie zurück.</p><div class="sord">' +
+      o.map((c, i) => '<div class="sordrow"><span>' + ic(SHOP_CATS[c].icon) + SHOP_CATS[c].name + '</span><button class="iconbtn flat" data-act="sordmv" data-c="' + c + '" data-d="-1" aria-label="Nach oben"' + (i ? '' : ' disabled') + '>' + ic('left') + '</button><button class="iconbtn flat" data-act="sordmv" data-c="' + c + '" data-d="1" aria-label="Nach unten"' + (i < o.length - 1 ? '' : ' disabled') + '>' + ic('right') + '</button></div>').join('') +
+      '</div><div class="btns"><button class="btn" data-act="sordreset">Standard</button><button class="btn main" data-act="close">Fertig</button></div></div>';
+  }
   function pageShop() {
     const list = store.get('shop', []);
     const done = list.filter(x => x.done).length;
@@ -818,18 +834,37 @@
     list.forEach(x => { x._inv = !x.done && has(x.n); });
     const inv = list.filter(x => x._inv).length;
     s += '<div class="listbar"><p class="count">' + done + ' von ' + list.length + ' erledigt</p><div class="btns"><div class="seg small"><button data-act="shopview" data-v="cat" class="' + (shopView === 'cat' ? 'on' : '') + '">Nach Bereich</button><button data-act="shopview" data-v="list" class="' + (shopView === 'list' ? 'on' : '') + '">Liste</button></div>' +
-      '<button class="btn small" data-act="shopweekb">' + ic('calendar') + 'Woche</button><button class="btn small" data-act="shopclean">Erledigte entfernen</button><button class="btn small" data-act="shopclear">Alles löschen</button></div></div>' +
+      '<button class="btn small" data-act="shopshare">' + ic('send') + 'Teilen</button><button class="btn small" data-act="shoporder">' + ic('list') + 'Reihenfolge</button><button class="btn small" data-act="shopweekb">' + ic('calendar') + 'Woche</button><button class="btn small" data-act="shopclean">Erledigte entfernen</button><button class="btn small" data-act="shopclear">Alles löschen</button></div></div>' +
       '<div class="bar" style="max-width:none"><i style="width:' + (done / list.length * 100) + '%"></i></div>' +
       (inv ? '<div class="shopinv">' + ic('check') + '<span><b>' + inv + (inv === 1 ? ' Zutat hast du' : ' Zutaten hast du') + ' laut Vorrat schon.</b> Sie sind unten markiert – prüf kurz, ob die Menge reicht.</span><button class="btn small" data-act="shopinv">Vorhandenes abhaken</button></div>' : '');
     const li = x => '<label class="li' + (x.done ? ' done' : '') + (x._inv ? ' inv' : '') + '"><input type="checkbox" data-act="shopchk" data-id="' + x.id + '"' + (x.done ? ' checked' : '') + '><span class="txt">' + esc(x.n) + (x._inv ? '<em class="invtag">im Vorrat</em>' : '') + (x.from ? '<small class="from">' + esc(x.from) + '</small>' : '') + '</span><span class="amt">' + esc(fmtQ(x.q, x.u)) + ' ' + esc(x.u) + '</span><button class="x" data-act="shopdel" data-id="' + x.id + '" aria-label="Entfernen">×</button></label>';
     if (shopView === 'cat') {
-      s += '<div class="groc" style="margin-top:16px">' + Object.keys(SHOP_CATS).filter(c => list.some(x => x.cat === c)).map(c => {
+      s += '<div class="groc" style="margin-top:16px">' + shopOrder().filter(c => list.some(x => x.cat === c)).map(c => {
         const xs = list.filter(x => x.cat === c).sort((a, b) => a.done - b.done);
         return '<div class="list reveal"><div class="cat"><span>' + ic(SHOP_CATS[c].icon) + SHOP_CATS[c].name + '</span><em>' + xs.filter(x => !x.done).length + '</em></div>' + xs.map(li).join('') + '</div>';
       }).join('') + '</div>';
     } else s += '<div class="list" style="margin-top:16px">' + list.slice().sort((a, b) => a.done - b.done).map(li).join('') + '</div>';
+    s += '<p class="sidenote shophint">Tipp: Am Handy einfach nach rechts wischen zum Abhaken.</p>';
     app.innerHTML = s;
   }
+
+  // Einkaufsliste: nach rechts wischen = abhaken
+  let sw = null;
+  document.addEventListener('touchstart', e => { const li = e.target.closest('.li'); if (!li || e.touches.length !== 1 || e.target.closest('button,input:not([type=checkbox])')) { sw = null; return; } sw = { li, x: e.touches[0].clientX, y: e.touches[0].clientY, on: false }; }, { passive: true });
+  document.addEventListener('touchmove', e => {
+    if (!sw) return;
+    const dx = e.touches[0].clientX - sw.x, dy = e.touches[0].clientY - sw.y;
+    if (!sw.on) { if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { sw = null; return; } if (dx > 12) sw.on = true; }
+    if (sw.on) { const d = Math.max(0, Math.min(dx, 140)); sw.li.style.transform = 'translateX(' + d + 'px)'; sw.li.classList.toggle('swok', d > 80); }
+  }, { passive: true });
+  document.addEventListener('touchend', () => {
+    if (!sw) return;
+    const s0 = sw; sw = null;
+    if (!s0.on) return;
+    const ok = s0.li.classList.contains('swok');
+    s0.li.style.transform = ''; s0.li.classList.remove('swok');
+    if (ok) { const cb = s0.li.querySelector('input[type=checkbox]'); if (cb) { cb.click(); if (navigator.vibrate) navigator.vibrate(15); } }
+  }, { passive: true });
 
   /* ---------- Planer ---------- */
   let planView = store.get('planview', 'week'), planCur = new Date(), planSel = todayIso();
@@ -1298,6 +1333,14 @@
       shopclean() { store.set('shop', store.get('shop', []).filter(x => !x.done)); rerender(); },
       async shopclear() { if (await ask('Ganze Einkaufsliste löschen?', { ok: 'Löschen' })) { store.set('shop', []); rerender(); } },
       shopview() { shopView = el.dataset.v; store.set('shopview', shopView); rerender(); },
+      async shopshare() {
+        const text = shopText();
+        try { if (navigator.share) { await navigator.share({ title: 'Einkaufsliste', text }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+        try { await navigator.clipboard.writeText(text); toast('Liste kopiert – z. B. in WhatsApp einfügen', 'check'); } catch (e) { toast('Teilen ging leider nicht', 'info'); }
+      },
+      shoporder() { openOverlay(shopOrderHtml()); },
+      sordmv() { const o = shopOrder(), i = o.indexOf(el.dataset.c), j = i + +el.dataset.d; if (i < 0 || j < 0 || j >= o.length) return; [o[i], o[j]] = [o[j], o[i]]; store.set('shoporder', o); if (curPath()[0] === 'einkauf') rerender(); openOverlay(shopOrderHtml()); },
+      sordreset() { store.set('shoporder', SHOP_DEF); if (curPath()[0] === 'einkauf') rerender(); openOverlay(shopOrderHtml()); },
       selday() { if (e.target.closest('a,button,.cpill,.wnote')) return; planSel = el.dataset.day; rerender(); },
       pick() { e.stopPropagation(); openPicker(el.dataset.day); },
       pnav() { const d = +el.dataset.d; planCur = planView === 'month' ? new Date(planCur.getFullYear(), planCur.getMonth() + d, 1) : addDays(planCur, d * 7); rerender(); },
