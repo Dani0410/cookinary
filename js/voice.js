@@ -6,6 +6,7 @@
   const canSynth = !!(synth && window.SpeechSynthesisUtterance);
   const canNat = typeof WebAssembly === 'object' && 'caches' in window && !!window.Worker && !!(window.AudioContext || window.webkitAudioContext);
   const canSpeak = canSynth || canNat;
+  const D = (k, m) => { if (window.CKDIAG) CKDIAG.log(k, m); };
 
   /* ---------- Text für die Sprachausgabe aufbereiten ---------- */
   const UNITS = [[/(\d)\s*kg\b/g, '$1 Kilogramm'], [/(\d)\s*g\b/g, '$1 Gramm'], [/(\d)\s*ml\b/g, '$1 Milliliter'], [/(\d)\s*l\b/g, '$1 Liter'],
@@ -88,7 +89,7 @@
   function natCall(m, ms) {
     return new Promise((res, rej) => {
       const id = ++nat.n, w = nat.worker;
-      const t = setTimeout(() => { delete nat.cbs[id]; natKill(); rej(new Error('zu langsam')); }, ms || 20000);
+      const t = setTimeout(() => { delete nat.cbs[id]; D('FEHLER', 'Thorsten ' + m.type + ' zu langsam (' + (ms || 20000) / 1000 + ' s)'); natKill(); rej(new Error('zu langsam')); }, ms || 20000);
       nat.cbs[id] = d => { clearTimeout(t); d.ok ? res(d) : rej(new Error(d.err)); };
       try { w.postMessage(Object.assign({ id }, m)); } catch (e) { clearTimeout(t); delete nat.cbs[id]; rej(e); }
     });
@@ -100,13 +101,14 @@
     const v = (($('script[src*="voice.js"]') || {}).src || '').split('?')[1] || '';
     nat.worker = new Worker('js/piper-worker.js?' + v);
     nat.worker.onmessage = e => { const cb = nat.cbs[e.data.id]; delete nat.cbs[e.data.id]; if (cb) cb(e.data); };
-    nat.worker.onerror = () => { const cbs = nat.cbs; nat.cbs = {}; Object.values(cbs).forEach(cb => cb({ ok: false, err: 'Die Stimme konnte nicht starten' })); };
-    nat.ready = natCall({ type: 'init', files: NFILES }, 60000).catch(e => { natKill(); throw e; });
+    nat.worker.onerror = ev => { D('FEHLER', 'Thorsten abgestürzt ' + (ev && ev.message || '')); const cbs = nat.cbs; nat.cbs = {}; Object.values(cbs).forEach(cb => cb({ ok: false, err: 'Die Stimme konnte nicht starten' })); };
+    const t0 = Date.now(); D('stimme', 'Thorsten startet');
+    nat.ready = natCall({ type: 'init', files: NFILES }, 60000).then(d => { D('stimme', 'Thorsten bereit nach ' + (Date.now() - t0) + ' ms'); return d; }).catch(e => { D('FEHLER', 'Thorsten Start: ' + e.message); natKill(); throw e; });
     return nat.ready;
   }
   function natSay(list, my) {
     if (!nat.ctx) { const C = window.AudioContext || window.webkitAudioContext; nat.ctx = new C(); }
-    if (nat.ctx.state === 'suspended') nat.ctx.resume();
+    if (nat.ctx.state !== 'running') { const p = nat.ctx.resume(); if (p && p.catch) p.catch(() => null); D('ton', 'Tonausgabe war ' + nat.ctx.state); }
     const rate = store.get('voicerate', 1);
     const gen = i => natStart().then(() => natCall({ type: 'speak', text: list[i], rate }, 8000 + list[i].length * 120));
     return new Promise(res0 => {
@@ -123,12 +125,12 @@
           const s = nat.ctx.createBufferSource(); s.buffer = buf; s.connect(nat.ctx.destination);
           let doneOnce = false;
           const fin = () => { if (doneOnce) return; doneOnce = true; clearTimeout(wd); if (nat.src === s) nat.src = null; play(i + 1); };
-          const wd = setTimeout(() => { if (nat.ctx.state !== 'running') { nat.broken = true; toast('Die Wiedergabe wurde blockiert – ich nehme die Handy-Stimme', 'info'); } try { s.onended = null; s.stop(); } catch (e) { } if (my === run && nat.broken && canSynth) { doneOnce = true; nat.src = null; synthSay(chunks(list.slice(i).join(' ')), my).then(res); } else fin(); }, buf.duration * 1000 / (s.playbackRate.value || 1) + 4000);
+          const wd = setTimeout(() => { if (nat.ctx.state !== 'running') { nat.broken = true; D('FEHLER', 'Wiedergabe blockiert (' + nat.ctx.state + ')'); toast('Die Wiedergabe wurde blockiert – ich nehme die Handy-Stimme', 'info'); } else D('ton', 'Wiedergabe-Ende nicht gemeldet'); try { s.onended = null; s.stop(); } catch (e) { } if (my === run && nat.broken && canSynth) { doneOnce = true; nat.src = null; synthSay(chunks(list.slice(i).join(' ')), my).then(res); } else fin(); }, buf.duration * 1000 / (s.playbackRate.value || 1) + 4000);
           s.onended = fin;
           nat.src = s; s.start();
         }).catch(e => {
           if (my !== run) return res(false);
-          nat.broken = true;
+          nat.broken = true; D('FEHLER', 'Thorsten: ' + e.message + ' → Handy-Stimme');
           toast('Die natürliche Stimme hat nicht geklappt (' + e.message + '). Ich nehme die Handy-Stimme.', 'info');
           if (!canSynth) { speaking = null; mark(); return res(false); }
           synthSay(chunks(list.slice(i).join(' ')), my).then(res);
@@ -137,9 +139,14 @@
       play(0);
     });
   }
+  async function natTest() {
+    const t0 = Date.now(), was = !!nat.ready; await natStart();
+    const t1 = Date.now(), d = await natCall({ type: 'speak', text: 'Zwiebel in Würfel schneiden und in zwei Esslöffeln Öl glasig anschwitzen.', rate: 1 }, 30000);
+    return { init: was ? 0 : t1 - t0, speak: Date.now() - t1, audio: d.pcm.length / d.sr };
+  }
   function natStop() { const f = nat.end; nat.end = null; if (f) f(false); if (nat.src) { const s = nat.src; nat.src = null; s.onended = null; try { s.stop(); } catch (e) { } } }
   // Vorwärmen, wenn eine Seite mit Vorlesen geöffnet wird
-  function natWarm() { if (natOn() && /^#\/(koch|r|erstellen)\b/.test(location.hash)) natStart().catch(() => null); }
+  function natWarm() { if (natOn() && /^#\/koch\//.test(location.hash) && (store.get('cookread', false) || (window.CKCOOKAI && CKCOOKAI.active()))) natStart().catch(() => null); }
   natHave().then(have => {
     natWarm();
     // Im WLAN einmalig von selbst laden
@@ -174,8 +181,9 @@
         u.rate = store.get('voicerate', 1); u.pitch = store.get('voicepitch', 1);
         let fired = false;
         const go = () => { if (fired) return; fired = true; clearTimeout(wd); next(); };
-        const wd = setTimeout(() => { if (!synth.speaking) go(); else setTimeout(go, 4000); }, 3000 + u.text.length * 110 / (u.rate || 1));
-        u.onend = go; u.onerror = go;
+        const wd = setTimeout(() => { D('ton', 'Handy-Stimme meldet kein Ende'); if (!synth.speaking) go(); else setTimeout(go, 4000); }, 3000 + u.text.length * 110 / (u.rate || 1));
+        u.onerror = e => { D('FEHLER', 'Handy-Stimme: ' + (e && e.error)); go(); };
+        u.onend = go;
         synth.speak(u);
       };
       next();
@@ -202,7 +210,8 @@
         : '<small class="sidenote">Auf diesem Gerät wurden keine Stimmen gefunden. Am Handy unter Einstellungen → Allgemeine Verwaltung → Text-zu-Sprache eine deutsche Stimme installieren.</small>') + '</label>' +
       '<label class="f"><span class="vlab">Tonhöhe <b id="vspitchv">' + nf(pitch) + '</b></span><input type="range" id="vspitch" min="0.5" max="1.5" step="0.05" value="' + pitch + '"><span class="vscale"><small>tiefer</small><small>normal</small><small>höher</small></span></label></div>' +
       '<div class="btns"><button class="btn main" data-v="vtest" data-tag="vtest">' + ic('play') + 'Probe hören</button><button class="btn" data-v="vreset">Zurücksetzen</button></div>' +
-      '<p class="sidenote">Gilt nur für dieses Gerät, weil jedes Handy andere Stimmen hat. Mehr Stimmen bekommst du in den Android-Einstellungen unter „Text-zu-Sprache“.</p></div>';
+      '<p class="sidenote">Gilt nur für dieses Gerät, weil jedes Handy andere Stimmen hat. Mehr Stimmen bekommst du in den Android-Einstellungen unter „Text-zu-Sprache“.</p>' +
+      '<button class="linkbtn" data-dg="open">' + ic('info') + 'Probleme? Diagnose öffnen</button></div>';
   }
   function natHtml() {
     if (!canNat) return '';
@@ -369,7 +378,7 @@
   window.addEventListener('hashchange', () => { stopListen(); stop(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden) { stopListen(); } });
 
-  window.CKVOICE = { cookText, natState: () => ({ have: nat.have, on: natOn(), dl: !!nat.dl, pct: nat.pct, err: nat.err }), natDownload, openSettings, say, stop, clean, canSpeak, canListen: !!SR, cookBtn, cookStep, chatBtns, chatHead, markChat,
+  window.CKVOICE = { natTest, natWarm, cookText, natState: () => ({ have: nat.have, on: natOn(), dl: !!nat.dl, pct: nat.pct, err: nat.err }), natDownload, openSettings, say, stop, clean, canSpeak, canListen: !!SR, cookBtn, cookStep, chatBtns, chatHead, markChat,
     readBtn: () => canSpeak ? '<span class="vgroup"><button class="btn small voicebtn" data-v="read" data-tag="recipe">' + ic('volume') + '<span>Vorlesen</span></button><button class="iconbtn flat" data-v="vset" aria-label="Stimme und Tempo" title="Stimme und Tempo">' + ic('settings') + '</button></span>' : '',
     setRow: () => canSpeak ? '<a href="#" class="mrow" data-v="vset"><span class="mic">' + ic('volume') + '</span><span><b>Vorlesen</b><small>Stimme und Tempo einstellen</small></span></a>' : '' };
 })();

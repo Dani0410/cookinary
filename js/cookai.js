@@ -3,6 +3,7 @@
   const { $, $$, ic, esc, toast, getR } = window.CK;
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   const V = () => window.CKVOICE;
+  const D = (k, m) => { if (window.CKDIAG) CKDIAG.log(k, m); };
   const st = { on: false, id: '', hist: [], log: [], rec: null, phase: '', quiet: 0, busy: false, my: 0 };
 
   /* ---------- Rezept-Zusammenhang ---------- */
@@ -81,20 +82,20 @@
     const a = local(text);
     if (a) return after(a, a === 'timer' ? '' : '');
     if (!window.CKAI || !CKAI.ready()) { await speak('Für Fragen brauche ich den Gemini-Schlüssel. Befehle wie weiter, zurück oder nochmal gehen aber auch so.'); if (st.on) listen(); return; }
-    setPhase('think', 'Denkt nach …');
+    setPhase('think', 'Denkt nach …'); const tAi = Date.now();
     st.busy = true;
     const my = st.my;
     try {
       const hist = st.hist.slice(-8).map(h => (h.role === 'user' ? 'Nutzer: ' : 'Du: ') + h.text).join('\n');
       const j = await Promise.race([new Promise((_, rej) => setTimeout(() => rej(new Error('Die KI antwortet gerade nicht')), 25000)), CKAI.json(SYS, context() + '\n\n' + (hist ? 'Bisheriges Gespräch:\n' + hist + '\n\n' : '') + 'Nutzer sagt jetzt: ' + text, { max: 600 })]);
-      st.busy = false; if (my !== st.my || !st.on) return;
+      st.busy = false; D('ki', 'Antwort nach ' + (Date.now() - tAi) + ' ms: ' + (j.action || '')); if (my !== st.my || !st.on) return;
       const say = String(j.say || '').trim(), act = String(j.action || 'none');
       st.hist.push({ role: 'user', text }, { role: 'ai', text: say || '(' + act + ')' });
       if (say) addLog('ai', say);
       after(act, say, +j.step || 0);
     } catch (e) {
       st.busy = false; if (my !== st.my || !st.on) return;
-      addLog('ai', 'Fehler: ' + e.message);
+      D('FEHLER', 'KI: ' + e.message); addLog('ai', 'Fehler: ' + e.message);
       await speak('Das hat gerade nicht geklappt. Versuch es nochmal.'); if (st.on) listen();
     }
   }
@@ -113,6 +114,7 @@
       const i = $('#caiin'); if (i) i.value = (final + interim).trim();
     };
     r.onerror = e => {
+      D(e.error === 'no-speech' ? 'mikro' : 'FEHLER', 'Spracherkennung: ' + e.error);
       if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { toast('Bitte erlaube den Mikrofon-Zugriff für diese Seite', 'info'); st.quiet = 99; }
       else if (e.error === 'network') { toast('Spracherkennung braucht Internet', 'info'); st.quiet = 99; }
     };
@@ -120,6 +122,7 @@
       if (st.rec !== r) return;
       st.rec = null;
       const i = $('#caiin');
+      D('mikro', final.trim() ? 'gehört: ' + final.trim() : 'nichts gehört');
       if (final.trim()) { st.quiet = 0; if (i) i.value = ''; handle(final); return; }
       if (!st.on) return;
       // Eine Weile still? Ein paar Mal weiter zuhören, dann warten, bis man aufs Mikrofon tippt
@@ -146,7 +149,8 @@
     const m = location.hash.match(/^#\/koch\/([^/?]+)/); if (!m) return;
     st.on = true; st.id = decodeURIComponent(m[1]); st.my++; st.quiet = 0;
     if (st.hist.length && st.histId !== st.id) { st.hist = []; st.log = []; }
-    st.histId = st.id;
+    st.histId = st.id; D('kikoch', 'gestartet');
+    if (V()) setTimeout(() => V().natWarm(), 50);
     panel(); document.body.classList.add('caion'); markBtn();
     const first = !st.log.length;
     addLog('ai', first ? 'Hallo! Ich lese dir die Schritte vor und helfe dir. Sag „weiter“, wenn du so weit bist.' : 'Ich bin wieder da.');

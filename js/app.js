@@ -217,7 +217,7 @@
     openOverlay('<div class="modal msheet"><span class="mgrab"></span>' +
       '<div class="mgrid">' + MORE.map(([h, i, l, s]) => '<a href="#/' + h + '" class="mitem">' + '<span class="mic">' + ic(i) + '</span><b>' + l + '</b><small>' + s + '</small></a>').join('') + '</div>' +
       '<a href="#/sync" class="mrow"><span class="mic">' + ic('sync') + '</span><span><b>Synchronisieren</b><small>' + esc(info || 'Nicht verbunden – hier einrichten') + '</small></span><i class="syncdot ' + st + '"></i></a>' +
-      '<a href="#/neu" class="mrow"><span class="mic">' + ic('plus') + '</span><span><b>Rezept hinzufügen</b><small>Selbst eintippen</small></span></a>' + (window.CKVOICE ? CKVOICE.setRow() : '') +
+      '<a href="#/neu" class="mrow"><span class="mic">' + ic('plus') + '</span><span><b>Rezept hinzufügen</b><small>Selbst eintippen</small></span></a>' + (window.CKVOICE ? CKVOICE.setRow() : '') + (window.CKDIAG ? '<a href="#" class="mrow" data-dg="open"><span class="mic">' + ic('info') + '</span><span><b>Diagnose</b><small>Wenn etwas hakt: Test starten und Screenshot schicken</small></span></a>' : '') +
       '<div class="mtheme"><span>Darstellung</span>' + themeSeg() + '</div>' +
       '<div class="mfoot"><a href="#" data-act="export">' + ic('download') + 'Sichern</a><a href="#" data-act="import">' + ic('upload') + 'Laden</a><a href="#" data-act="importrec">' + ic('book') + 'Import</a></div></div>');
   }

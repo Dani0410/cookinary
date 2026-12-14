@@ -925,3 +925,15 @@
 .caiform .btn { width: 46px; height: 46px; padding: 0; flex: none; }
 body.caion .cookcols { padding-bottom: 260px; }
 @media (max-width: 900px) { .caibtn span { display: none; } .caipanel { bottom: calc(78px + env(safe-area-inset-bottom)); } .cailog { max-height: 120px; } }
+
+.dgrid { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; font-size: 13px; margin: 6px 0 4px; }
+.dgrid span { color: var(--muted); }
+.dtest p { margin: 4px 0; font-size: 13px; }
+.dtest p.ok { color: var(--accent); }
+.dtest p.bad, .dlog p.bad { color: #ef4444; }
+.dtest p b { color: var(--ink); }
+.dlog summary { cursor: pointer; font-weight: 600; font-size: 13px; margin: 8px 0; }
+.dlog div { max-height: 220px; overflow-y: auto; font-size: 12px; }
+.dlog p { margin: 2px 0; }
+.dlog small { color: var(--muted); }
+.diag .linkbtn { margin-top: 8px; }
