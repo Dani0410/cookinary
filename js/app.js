@@ -240,6 +240,8 @@
       '<a class="iconbtn syncbtn" href="#/sync" aria-label="Synchronisieren">' + ic('sync') + '<i class="syncdot ' + (window.CKSYNC ? CKSYNC.state() : '') + '"></i></a>';
     const tabs = [['', 'home', 'Start'], ['rezepte', 'book', 'Rezepte'], ['planer', 'calendar', 'Planer'], ['einkauf', 'cart', 'Einkauf']];
     const shopN = store.get('shop', []).filter(x => !x.done).length, inMore = MORE.some(m => m[0] === route) || ['technik', 'sync', 'neu', 'koch'].includes(route);
+    // Zahl am App-Symbol: offene Dinge auf der Einkaufsliste
+    try { if (navigator.setAppBadge && store.get('appbadge', true)) (shopN ? navigator.setAppBadge(shopN) : navigator.clearAppBadge()).catch(() => null); } catch (e) { }
     $('#tabbar').innerHTML = tabs.map(([h, i, l]) => '<a href="#/' + h + '" class="' + (route === h || (h === 'rezepte' && route === 'r') ? 'on' : '') + '">' + ic(i) + l +
       (h === 'einkauf' && shopN ? '<em class="tbadge">' + (shopN > 99 ? '99+' : shopN) + '</em>' : '') + '</a>').join('') +
       '<button class="' + (inMore ? 'on' : '') + '" data-act="more" aria-label="Mehr">' + ic('grid') + 'Mehr</button>';
@@ -742,7 +744,7 @@
   let timers = [], tick = null;
   function startTimer(label, min) {
     timers.push({ id: Date.now() + Math.random(), label, total: min * 60, end: Date.now() + min * 60000, done: false });
-    toast('Timer gestartet: ' + min + ' Min', 'timer');
+    toast('Timer gestartet: ' + (min < 1 ? Math.round(min * 60) + ' Sek' : fmtTime(Math.round(min * 10) / 10)), 'timer');
     renderTimers();
     if (!tick) tick = setInterval(renderTimers, 1000);
   }
@@ -754,7 +756,15 @@
   }
   function renderTimers() {
     const now = Date.now();
-    timers.forEach(t => { if (!t.done && now >= t.end) { t.done = true; beep(); toast('Timer fertig: ' + t.label, 'timer'); } });
+    timers.forEach(t => {
+      if (!t.done && now >= t.end) {
+        t.done = true; beep(); toast('Timer fertig: ' + t.label, 'timer');
+        // Ansage per Stimme – im KI-Koch-Gespräch über den KI-Koch, sonst direkt
+        const msg = 'Achtung! Der Timer ' + (t.label ? 'für ' + t.label.replace(/^[^:]*:\s*/, '') + ' ' : '') + 'ist abgelaufen.';
+        if (window.CKCOOKAI && CKCOOKAI.active()) CKCOOKAI.announce(msg);
+        else if (window.CKVOICE && store.get('timervoice', true)) setTimeout(() => CKVOICE.say(msg, { tag: 'timer' }), 900);
+      }
+    });
     $('#timers').innerHTML = timers.map(t => {
       const left = Math.max(0, Math.round((t.end - now) / 1000));
       const off = 94.25 * (1 - left / t.total);
@@ -1401,7 +1411,7 @@
     setTimeout(check, 2000);
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
   }
-  window.CK = { ask, pic, $, $$, esc, store, ic, mini, card, ingKey, ingParts, allRecipes, getR, saveUserRecipe, normalizeRecipe, toast, onLeave, ingLine, fmtQ, fmtTime, iso, openOverlay, closeOverlay, addToShop, planAdd, refresh: () => rerender(), renderShell: () => renderShell() };
+  window.CK = { ask, pic, $, $$, esc, store, ic, mini, card, ingKey, ingParts, allRecipes, getR, saveUserRecipe, normalizeRecipe, toast, onLeave, ingLine, fmtQ, fmtTime, iso, openOverlay, closeOverlay, startTimer, timers: () => timers.filter(t => !t.done).map(t => ({ label: t.label, left: Math.max(0, Math.round((t.end - Date.now()) / 1000)) })), addToShop, planAdd, refresh: () => rerender(), renderShell: () => renderShell() };
   document.addEventListener('DOMContentLoaded', route);
   if (document.readyState !== 'loading') setTimeout(route, 0);
 })();

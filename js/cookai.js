@@ -22,14 +22,15 @@
     const si = stepInfo();
     return 'Rezept: ' + r.title + '\nZutaten (für die eingestellten Portionen):\n' + ings + '\n\nSchritte:\n' +
       r.steps.map((s, i) => (i + 1) + '. ' + s.t + ': ' + plain(s.d) + (s.min ? ' (' + s.min + ' Min)' : '')).join('\n') +
+      (CK.timers && CK.timers().length ? '\n\nLaufende Timer: ' + CK.timers().map(t => t.label + ' – noch ' + Math.floor(t.left / 60) + ' Min ' + (t.left % 60) + ' Sek').join('; ') : '') +
       '\n\nDer Nutzer ist gerade bei ' + (si.i < 0 ? 'fertig – alle Schritte erledigt' : 'Schritt ' + (si.i + 1) + ' von ' + si.n) + '.';
   }
   const SYS = 'Du bist ein freundlicher, geduldiger Koch-Assistent und führst per Sprache durch ein Rezept. Der Nutzer steht mit vollen Händen in der Küche und hört deine Antwort vorgelesen. ' +
     'Antworte auf Deutsch, kurz und gesprochen: höchstens 3 Sätze, kein Markdown, keine Aufzählungszeichen, keine Emojis, Mengen mit Einheit ausgeschrieben (z. B. 200 Gramm, 2 Esslöffel). ' +
     'Beziehe dich auf das Rezept und den aktuellen Schritt. Wenn der Nutzer sagt, was er gerade gemacht hat, sag ihm konkret, was er als Nächstes damit tut. Bei Fragen zu Ersatz, Technik oder Problemen hilf praktisch. ' +
-    'Steuere den Kochmodus mit "action": "next" wenn er zum nächsten Schritt will (z. B. „weiter“, „passt, was jetzt“, „fertig damit“), "prev" für zurück, "repeat" wenn er den Schritt nochmal hören will, "goto" mit "step" (Nummer ab 1) für einen bestimmten Schritt, "timer" um den Timer des Schritts zu starten, "stop" wenn er das Gespräch beenden will, sonst "none". ' +
+    'Steuere den Kochmodus mit "action": "next" wenn er zum nächsten Schritt will (z. B. „weiter“, „passt, was jetzt“, „fertig damit“), "prev" für zurück, "repeat" wenn er den Schritt nochmal hören will, "goto" mit "step" (Nummer ab 1) für einen bestimmten Schritt, "timer" um einen Timer zu starten (mit "min": Minuten als Zahl und "label": wofür, z. B. "Nudeln"; ohne "min" startet der Timer des aktuellen Schritts), "stop" wenn er das Gespräch beenden will, sonst "none". ' +
     'Bei next, prev, goto und repeat liest die App den Schritt danach selbst vor – dann reicht in "say" eine ganz kurze Überleitung oder ein leerer Text. ' +
-    'Antworte nur als JSON: {"say": "…", "action": "none", "step": 0}';
+    'Nach laufenden Timern gefragt, sag die Restzeit. Antworte nur als JSON: {"say": "…", "action": "none", "step": 0, "min": 0, "label": ""}';
 
   /* ---------- Befehle ohne KI (schnell) ---------- */
   const CMD = [
@@ -39,6 +40,22 @@
     [/^(timer|timer starten|starte den timer|stell den timer)[\s.!]*$/i, 'timer'],
     [/^(stopp?|stop|ende|beenden|tschüss|pause|danke,? das war'?s)[\s.!]*$/i, 'stop']
   ];
+  const NUMW = { ein: 1, eine: 1, einen: 1, eins: 1, zwei: 2, drei: 3, vier: 4, fünf: 5, sechs: 6, sieben: 7, acht: 8, neun: 9, zehn: 10, elf: 11, zwölf: 12, fünfzehn: 15, zwanzig: 20, dreißig: 30, vierzig: 40, fünfzig: 50, halbe: 0.5, halben: 0.5, anderthalb: 1.5, eineinhalb: 1.5 };
+  function parseTimer(t) {
+    const m = t.toLowerCase().match(/(?:timer|wecker|stopp?uhr|erinner(?:e|ung)?)\D{0,20}?(\d+(?:[.,]\d+)?|[a-zäöüß]+)\s*(stunden?|std|minuten?|min|sekunden?|sek)\b(?:\s+(?:für|bei|wegen)\s+(?:die\s+|den\s+|das\s+|dem\s+)?(.+?))?[.!?]*$/i)
+      || t.toLowerCase().match(/^(\d+(?:[.,]\d+)?|[a-zäöüß]+)\s*(stunden?|std|minuten?|min|sekunden?|sek)\s+timer\b(?:\s+(?:für|bei)\s+(?:die\s+|den\s+|das\s+)?(.+?))?[.!?]*$/i);
+    if (!m) return null;
+    const n = /^\d/.test(m[1]) ? parseFloat(m[1].replace(',', '.')) : NUMW[m[1]];
+    if (!(n > 0)) return null;
+    const min = /^st/.test(m[2]) ? n * 60 : /^se/.test(m[2]) ? n / 60 : n;
+    return { min, label: m[3] ? m[3].trim().replace(/^\w/, c => c.toUpperCase()) : '' };
+  }
+  function startTimer(min, label) {
+    const step = ($('.cookstep h1') || {}).textContent || '';
+    CK.startTimer(label || step || 'Timer', min);
+    const txt = min < 1 ? Math.round(min * 60) + ' Sekunden' : min >= 60 ? (Math.round(min / 6) / 10).toString().replace('.', ',') + ' Stunden' : String(Math.round(min * 10) / 10).replace('.', ',') + ' Minuten';
+    return 'Timer läuft: ' + txt + (label ? ' für ' + label : '') + '.';
+  }
   function local(t) { t = t.trim().toLowerCase(); for (const [re, a] of CMD) if (re.test(t)) return a; return ''; }
 
   /* ---------- Ablauf ---------- */
@@ -46,7 +63,7 @@
   function addLog(who, text) { st.log.push({ who, text }); st.log = st.log.slice(-6); renderLog(); }
   function renderLog() {
     const l = $('#cailog'); if (!l) return;
-    l.innerHTML = st.log.length ? st.log.map(m => '<p class="' + m.who + '">' + esc(m.text) + '</p>').join('') : '<p class="hint">Sag zum Beispiel: „Ich hab die Zwiebeln geschnitten, was jetzt?“, „Womit kann ich Sahne ersetzen?“ oder einfach „weiter“.</p>';
+    l.innerHTML = st.log.length ? st.log.map(m => '<p class="' + m.who + '">' + esc(m.text) + '</p>').join('') : '<p class="hint">Sag zum Beispiel: „Ich hab die Zwiebeln geschnitten, was jetzt?“, „Timer 10 Minuten für die Nudeln“ oder einfach „weiter“.</p>';
     l.scrollTop = l.scrollHeight;
   }
   function speak(text) {
@@ -79,6 +96,8 @@
   async function handle(text) {
     text = String(text || '').trim(); if (!text || !st.on) return;
     st.my++; addLog('me', text);
+    const tm = parseTimer(text);
+    if (tm) { const s = startTimer(tm.min, tm.label); addLog('ai', s); await speak(s); if (st.on) listen(); return; }
     const a = local(text);
     if (a) return after(a, a === 'timer' ? '' : '');
     if (!window.CKAI || !CKAI.ready()) { await speak('Für Fragen brauche ich den Gemini-Schlüssel. Befehle wie weiter, zurück oder nochmal gehen aber auch so.'); if (st.on) listen(); return; }
@@ -92,6 +111,7 @@
       const say = String(j.say || '').trim(), act = String(j.action || 'none');
       st.hist.push({ role: 'user', text }, { role: 'ai', text: say || '(' + act + ')' });
       if (say) addLog('ai', say);
+      if (act === 'timer' && +j.min > 0) { const s = startTimer(+j.min, String(j.label || '')); if (!say) addLog('ai', s); await speak(say || s); if (st.on) listen(); return; }
       after(act, say, +j.step || 0);
     } catch (e) {
       st.busy = false; if (my !== st.my || !st.on) return;
@@ -183,7 +203,14 @@
   window.addEventListener('hashchange', () => { if (st.on && !/^#\/koch\//.test(location.hash)) end(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden && st.rec) { stopRec(); setPhase('wait', 'Pausiert – tippe aufs Mikrofon'); } });
 
+  async function announce(msg) {
+    if (!st.on) return;
+    st.my++; stopRec(); addLog('ai', msg);
+    await speak(msg);
+    if (st.on) listen();
+  }
   window.CKCOOKAI = {
+    announce,
     active: () => st.on,
     btn: () => '<button class="btn small caibtn' + (st.on ? ' on' : '') + '" data-cai="toggle" aria-pressed="' + st.on + '" title="Mit dem KI-Koch sprechen">' + ic('mic') + '<span>KI-Koch</span></button>'
   };
