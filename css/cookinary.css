@@ -900,3 +900,28 @@
 .synthopts[hidden] { display: none; }
 .vset { overflow-y: auto; overscroll-behavior: contain; }
 .vset > * { flex-shrink: 0; }
+
+/* ---------- KI-Koch im Kochmodus ---------- */
+.caibtn { margin-left: auto; }
+.caibtn + .voicebtn { margin-left: 8px; }
+.caibtn.on { background: linear-gradient(135deg, var(--accent), #3b82f6); color: #fff; border-color: transparent; }
+.caipanel { position: fixed; z-index: 60; left: 50%; transform: translateX(-50%); bottom: calc(84px + env(safe-area-inset-bottom)); width: min(560px, calc(100vw - 20px)); display: grid; gap: 8px; padding: 12px; border-radius: 20px; border: 1px solid var(--line); background: var(--panel); box-shadow: 0 18px 50px rgba(0, 0, 0, .35); animation: caiin .25s ease; }
+@keyframes caiin { from { opacity: 0; transform: translate(-50%, 12px); } }
+.caihead { display: flex; align-items: center; gap: 10px; }
+.caihead b { margin-right: auto; font-size: 14px; }
+.caistate { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 600; color: var(--muted); order: 2; }
+.caihead .iconbtn { order: 3; }
+.caistate i { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); }
+.caistate.listen i { background: #ef4444; animation: micring 1.4s infinite; }
+.caistate.think i { background: #f59e0b; animation: vpulse 1s infinite; }
+.caistate.speak i { background: var(--accent); animation: vpulse 1s infinite; }
+.cailog { max-height: 150px; overflow-y: auto; display: grid; gap: 6px; }
+.cailog p { margin: 0; padding: 8px 12px; border-radius: 14px; font-size: 14px; line-height: 1.4; max-width: 88%; }
+.cailog p.me { justify-self: end; background: linear-gradient(135deg, var(--accent), #3b82f6); color: #fff; }
+.cailog p.ai { background: var(--panel2); }
+.cailog p.hint { color: var(--muted); font-size: 13px; max-width: none; padding: 2px 4px; }
+.caiform { display: flex; gap: 8px; }
+.caiform input { flex: 1; min-width: 0; padding: 11px 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--panel2); color: var(--ink); font: inherit; font-size: 15px; }
+.caiform .btn { width: 46px; height: 46px; padding: 0; flex: none; }
+body.caion .cookcols { padding-bottom: 260px; }
+@media (max-width: 900px) { .caibtn span { display: none; } .caipanel { bottom: calc(78px + env(safe-area-inset-bottom)); } .cailog { max-height: 120px; } }

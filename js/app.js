@@ -706,7 +706,7 @@
     const qty = it => esc(fmtQ(it.q == null ? null : it.q * f, it.u)) + ' ' + esc(it.u);
     const nowList = now.map(k => { const [gi, ii] = k.split('-').map(Number); return r.groups[gi].items[ii]; });
     app.innerHTML = '<div class="cookhead"><a class="btn small" href="#/r/' + encodeURIComponent(r.id) + '">' + ic('x') + 'Beenden</a><b>' + esc(r.title) + '</b>' +
-      (window.CKVOICE ? CKVOICE.cookBtn() : '') + '<span class="wakeind' + (wake ? ' on' : '') + '" id="wakeind" title="Das Display bleibt an, solange der Kochmodus offen ist">' + ic('sun') + '<span>Display bleibt an</span></span></div>' +
+      (window.CKCOOKAI ? CKCOOKAI.btn() : '') + (window.CKVOICE ? CKVOICE.cookBtn() : '') + '<span class="wakeind' + (wake ? ' on' : '') + '" id="wakeind" title="Das Display bleibt an, solange der Kochmodus offen ist">' + ic('sun') + '<span>Display bleibt an</span></span></div>' +
       '<div class="cookprog"><i style="--from:' + (cook.i / n * 100) + '%;--to:' + ((cook.i + 1) / n * 100) + '%"></i></div>' +
       '<div class="cookdots" role="tablist" aria-label="Schritte">' + r.steps.map((x, i) => '<button class="' + (i === cook.i ? 'on' : i < cook.i ? 'past' : '') + '" data-act="cookgo" data-i="' + i + '" title="' + esc(x.t) + '" aria-label="Schritt ' + (i + 1) + '">' + (i + 1) + '</button>').join('') + '</div>' +
       '<div class="cookcols"><div class="cookstep" style="--dir:' + cook.dir + '"><span class="eyebrow">Schritt ' + (cook.i + 1) + ' von ' + n + '</span><h1>' + esc(st.t) + '</h1><p class="cooktext">' + stepText(st.d) + '</p>' +

@@ -247,7 +247,7 @@
   }
   // nach jedem Schritt-Wechsel aus app.js aufgerufen
   function cookStep(done) {
-    if (!store.get('cookread', false)) return;
+    if (!store.get('cookread', false) || (window.CKCOOKAI && CKCOOKAI.active())) return;
     if (done) { say('Fertig! Guten Appetit!', { tag: 'cook' }); return; }
     setTimeout(() => { if ($('.cookstep')) say(cookText(), { tag: 'cook' }); }, 250);
   }
@@ -357,7 +357,7 @@
   window.addEventListener('hashchange', () => { stopListen(); stop(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden) { stopListen(); } });
 
-  window.CKVOICE = { natState: () => ({ have: nat.have, on: natOn(), dl: !!nat.dl, pct: nat.pct, err: nat.err }), natDownload, openSettings, say, stop, clean, canSpeak, canListen: !!SR, cookBtn, cookStep, chatBtns, chatHead, markChat,
+  window.CKVOICE = { cookText, natState: () => ({ have: nat.have, on: natOn(), dl: !!nat.dl, pct: nat.pct, err: nat.err }), natDownload, openSettings, say, stop, clean, canSpeak, canListen: !!SR, cookBtn, cookStep, chatBtns, chatHead, markChat,
     readBtn: () => canSpeak ? '<span class="vgroup"><button class="btn small voicebtn" data-v="read" data-tag="recipe">' + ic('volume') + '<span>Vorlesen</span></button><button class="iconbtn flat" data-v="vset" aria-label="Stimme und Tempo" title="Stimme und Tempo">' + ic('settings') + '</button></span>' : '',
     setRow: () => canSpeak ? '<a href="#" class="mrow" data-v="vset"><span class="mic">' + ic('volume') + '</span><span><b>Vorlesen</b><small>Stimme und Tempo einstellen</small></span></a>' : '' };
 })();
