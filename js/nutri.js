@@ -179,11 +179,11 @@
   const UNIT_G = { prise: 0.4, msp: 0.3, messerspitze: 0.3, bund: 30, handvoll: 25, zweig: 1, zweige: 1, blatt: 0.3, 'blätter': 0.3, scheibe: 30, scheiben: 30, becher: 200, dose: 400, dosen: 400, glas: 350, packung: 250, pkg: 250, päckchen: 10, pck: 10, tasse: 150, tassen: 150, schuss: 10, spritzer: 3, stange: null, stangen: null, kugel: 125 };
 
   const custom = () => store.get('nutridb', {});
-  function find(name) {
-    const n = ' ' + String(name).toLowerCase().replace(/\(.*?\)/g, ' ').split(/\s+oder\s+|,/)[0].replace(/\s+/g, ' ').trim();
-    const c = custom()[n.trim()]; if (c) return { v: c.v, o: c.o || {} };
-    const t = n.trim();
-    for (const d of D) if (d[0].test(t)) return { v: d.slice(1, 9), o: d[9] || {} };
+  const norm = name => String(name).toLowerCase().replace(/\(.*?\)/g, ' ').split(/\s+oder\s+|,/)[0].replace(/\s+/g, ' ').trim();
+  function find(name, builtinOnly) {
+    const t = norm(name);
+    const c = !builtinOnly && custom()[t]; if (c) return { v: c.v, o: c.o || {}, src: c.src || 'ai' };
+    for (const d of D) if (d[0].test(t)) return { v: d.slice(1, 9), o: d[9] || {}, src: 'db' };
     return null;
   }
   // Menge in Gramm, oder null wenn nicht bestimmbar
@@ -206,24 +206,25 @@
   function calc(r) {
     const sum = Object.fromEntries(FIELDS.map(k => [k, 0]));
     let g = 0, used = 0, total = 0;
-    const unknown = [], noqty = [];
+    const unknown = [], noqty = [], rows = [];
     r.groups.forEach(gr => gr.items.forEach(it => {
       const f = find(it.n);
-      if (f && f.v.every(x => x === 0)) return; // Wasser
+      if (f && f.v.every(x => x === 0) && f.src === 'db') return; // Wasser
       total++;
-      if (!f) { if (it.q == null && negligible(it.n + ' ' + (it.note || ''))) total--; else unknown.push(it.n); return; }
+      if (!f) { if (it.q == null && negligible(it.n + ' ' + (it.note || ''))) total--; else { unknown.push(it.n); rows.push({ n: it.n, src: 'none' }); } return; }
       const m = grams(it, f);
-      if (m == null) { if (!negligible(it.n + ' ' + (it.note || '')) || /salz/i.test(it.n) && it.q != null) noqty.push(it.n); else total--; return; }
-      used++; g += m;
+      if (m == null) { if (!negligible(it.n + ' ' + (it.note || '')) || /salz/i.test(it.n) && it.q != null) { noqty.push(it.n); rows.push({ n: it.n, src: f.src, noq: true, kcal100: f.v[0] }); } else total--; return; }
+      used++; g += m; rows.push({ n: it.n, src: f.src, g: m, kcal: f.v[0] * m / 100, kcal100: f.v[0] });
       FIELDS.forEach((k, i) => { sum[k] += f.v[i] * m / 100; });
     }));
     const serves = r.serves || 1;
     const per = Object.fromEntries(FIELDS.map(k => [k, sum[k] / serves]));
     const p100 = g ? Object.fromEntries(FIELDS.map(k => [k, sum[k] / g * 100])) : null;
-    return { per, p100, portionG: g / serves, used, total, unknown, noqty, serves };
+    return { per, p100, portionG: g / serves, used, total, unknown, noqty, serves, rows };
   }
 
-  let view = 'p', busy = null;
+  let view = 'p', busy = null, detOpen = false;
+  document.addEventListener('toggle', e => { if (e.target.classList && e.target.classList.contains('nudet')) detOpen = e.target.open; }, true);
   const f1 = v => (v >= 100 ? Math.round(v) : v >= 10 ? Math.round(v) : Math.round(v * 10) / 10).toString().replace('.', ',');
   function section(r) {
     if (!r || !r.groups) return '';
@@ -242,15 +243,44 @@
       row('Energie', 'kcal', 'kcal') + row('Fett', 'fat', 'g') + row('davon gesättigte Fettsäuren', 'sat', 'g', 1) + row('Kohlenhydrate', 'carb', 'g') + row('davon Zucker', 'sugar', 'g', 1) + row('Ballaststoffe', 'fiber', 'g') + row('Eiweiß', 'prot', 'g') + row('Salz', 'salt', 'g') +
       '</tbody></table>' +
       (pct ? '<p class="sidenote">* Referenzmenge für einen durchschnittlichen Erwachsenen (2000 kcal).' + (view === 'h' ? '' : ' Bezogen auf ' + c.serves + ' Portion' + (c.serves === 1 ? '' : 'en') + ' laut Rezept.') + '</p>' : '<p class="sidenote">Bezogen auf das Gewicht der rohen Zutaten.</p>') +
-      (miss.length ? '<div class="numiss"><span>' + ic('info') + '<b>Nicht eingerechnet:</b> ' + esc(miss.join(', ')) + (c.noqty.length ? ' <small>(ohne genaue Menge)</small>' : '') + '</span>' +
-        (c.unknown.length && window.CKAI && CKAI.ready() ? '<button class="btn small" data-nu="ai" data-id="' + esc(r.id) + '"' + (busy ? ' disabled' : '') + '>' + ic('sparkles') + (busy ? 'KI sucht …' : 'Mit KI ergänzen') + '</button>' : '') + '</div>' : '') +
+      (miss.length ? '<div class="numiss"><span>' + ic('info') + '<span><b>Nicht eingerechnet:</b> ' + miss.map(n => '<button class="nuname" data-nu="edit" data-n="' + esc(n) + '" title="Werte selbst eintragen">' + esc(n) + ic('edit') + '</button>').join(' ') + (c.noqty.length ? ' <small>(ohne genaue Menge – trag ein Stückgewicht ein oder gib im Rezept eine Menge an)</small>' : '') + '</span></span>' +
+        '<span class="nubtns">' + (c.unknown.length ? '<button class="btn small" data-nu="edit" data-n="' + esc(c.unknown[0]) + '">' + ic('edit') + 'Selbst eintragen</button>' : '') +
+        (c.unknown.length && window.CKAI && CKAI.ready() ? '<button class="btn small" data-nu="ai" data-id="' + esc(r.id) + '"' + (busy ? ' disabled' : '') + '>' + ic('sparkles') + (busy ? 'KI sucht …' : 'Mit KI ergänzen') + '</button>' : '') + '</span></div>' : '') +
+      '<details class="nudet"' + (detOpen ? ' open' : '') + '><summary>Werte je Zutat ansehen und ändern</summary><div class="nurows">' + c.rows.map(x => '<button class="nurow" data-nu="edit" data-n="' + esc(x.n) + '"><span><b>' + esc(x.n) + '</b><small>' + (x.src === 'none' ? 'unbekannt' : (x.g != null ? (x.g >= 10 ? Math.round(x.g) : f1(x.g)) + ' g · ' : 'Menge fehlt · ') + Math.round(x.kcal100) + ' kcal/100 g') + '</small></span><em class="nusrc ' + x.src + '">' + ({ me: 'Eigene Werte', ai: 'KI', db: 'Durchschnitt', none: 'fehlt' })[x.src] + '</em>' + (x.kcal != null ? '<i>' + Math.round(x.kcal / c.serves) + ' kcal</i>' : '<i>–</i>') + ic('edit') + '</button>').join('') + '</div><p class="sidenote">kcal-Spalte = pro Portion. Tippe auf eine Zutat, um die Werte von der Packung einzutragen.</p></details>' +
       '</div>';
     return s;
   }
 
+  const LBL = [['kcal', 'Energie', 'kcal'], ['fat', 'Fett', 'g'], ['sat', 'davon gesättigte Fettsäuren', 'g'], ['carb', 'Kohlenhydrate', 'g'], ['sugar', 'davon Zucker', 'g'], ['fiber', 'Ballaststoffe', 'g'], ['prot', 'Eiweiß', 'g'], ['salt', 'Salz', 'g']];
+  function editDialog(name) {
+    const k = norm(name), cur = find(name), mine = custom()[k], base = find(name, true);
+    const v = cur ? cur.v : [], o = cur ? cur.o : {};
+    const num = x => x == null || x === '' ? '' : String(Math.round(x * 100) / 100).replace('.', ',');
+    CK.openOverlay('<div class="modal small"><div class="mhead"><div><span class="eyebrow">Nährwerte pro 100 g</span><h2>' + esc(name) + '</h2></div><button class="iconbtn flat" data-act="close" aria-label="Schließen">' + ic('x') + '</button></div>' +
+      '<form id="nuform" class="tmscroll" data-k="' + esc(k) + '" autocomplete="off"><p class="sidenote">Am einfachsten von der Packung abschreiben (Spalte „pro 100 g“). ' + (cur ? 'Vorausgefüllt mit ' + (cur.src === 'me' ? 'deinen Werten' : cur.src === 'ai' ? 'den KI-Werten' : 'Durchschnittswerten') + '.' : 'Leere Felder zählen als 0.') + '</p>' +
+      '<div class="nufields">' + LBL.map(([f, l, u], i) => '<label class="' + (/^davon/.test(l) ? 'sub' : '') + '"><span>' + l + '</span><span class="nuin"><input name="' + f + '" inputmode="decimal" value="' + num(v[i]) + '" placeholder="0"' + (i ? '' : ' required') + '><em>' + u + '</em></span></label>').join('') + '</div>' +
+      '<h4 class="nuh">Umrechnung <small>(optional)</small></h4><div class="nufields">' +
+      '<label><span>Gewicht pro Stück</span><span class="nuin"><input name="st" inputmode="decimal" value="' + num(o.st) + '" placeholder="–"><em>g</em></span></label>' +
+      '<label><span>1 Esslöffel wiegt</span><span class="nuin"><input name="el" inputmode="decimal" value="' + num(o.el) + '" placeholder="15"><em>g</em></span></label></div>' +
+      '<div class="btns"><button class="btn main" type="submit">' + ic('check') + 'Speichern</button>' + (mine ? '<button class="btn" type="button" data-nu="reset" data-k="' + esc(k) + '">' + (base ? 'Durchschnittswerte nehmen' : 'Eigene Werte löschen') + '</button>' : '') + '</div>' +
+      '<p class="sidenote">Gilt für alle Rezepte mit „' + esc(k) + '“ und wird mit deinen Geräten synchronisiert.</p></form></div>');
+    setTimeout(() => { const i = $('#nuform input[name=kcal]'); if (i && !i.value) i.focus(); }, 80);
+  }
+  document.addEventListener('submit', e => {
+    if (e.target.id !== 'nuform') return;
+    e.preventDefault();
+    const fd = new FormData(e.target), n = x => { const y = parseFloat(String(fd.get(x) || '').replace(',', '.')); return isFinite(y) && y >= 0 ? y : 0; };
+    const v = LBL.map(([f]) => n(f));
+    if (!(v[0] > 0) && !v.some(x => x > 0)) { toast('Bitte mindestens die Energie (kcal) eintragen', 'info'); return; }
+    if (v[2] > v[1] || v[4] > v[3]) { toast('„davon …“ kann nicht größer sein als der Gesamtwert', 'info'); return; }
+    const o = {}; if (n('st') > 0) o.st = n('st'); if (n('el') > 0) o.el = n('el');
+    const db = custom(); db[e.target.dataset.k] = { v, o, src: 'me' }; store.set('nutridb', db);
+    CK.closeOverlay(); toast('Werte gespeichert', 'check'); CK.refresh();
+  });
+
   async function aiFill(id) {
     const r = getR(id); if (!r || busy) return;
-    const names = [...new Set(calc(r).unknown.map(n => String(n).toLowerCase().replace(/\(.*?\)/g, ' ').split(/\s+oder\s+|,/)[0].replace(/\s+/g, ' ').trim()))];
+    const names = [...new Set(calc(r).unknown.map(norm))];
     if (!names.length) return;
     busy = id; CK.refresh();
     try {
@@ -260,7 +290,8 @@
       (Array.isArray(j && j.items) ? j.items : []).forEach(x => {
         const k = String(x.name || '').toLowerCase().trim(); if (!names.includes(k)) return;
         const v = FIELDS.map(f => Math.max(0, +String(x[f]).replace(',', '.') || 0)); if (!(v[0] >= 0)) return;
-        db[k] = { v, o: Object.assign({}, +x.piece > 0 ? { st: +x.piece } : {}, +x.el > 0 ? { el: +x.el } : {}) }; n++;
+        if (db[k] && db[k].src === 'me') return;
+        db[k] = { v, o: Object.assign({}, +x.piece > 0 ? { st: +x.piece } : {}, +x.el > 0 ? { el: +x.el } : {}), src: 'ai' }; n++;
       });
       store.set('nutridb', db);
       toast(n ? n + ' Zutat' + (n === 1 ? '' : 'en') + ' ergänzt' : 'Die KI kannte die Zutaten nicht', n ? 'check' : 'info');
@@ -273,6 +304,8 @@
     e.preventDefault();
     if (b.dataset.nu === 'v') { view = b.dataset.v; CK.refresh(); }
     else if (b.dataset.nu === 'ai') aiFill(b.dataset.id);
+    else if (b.dataset.nu === 'edit') editDialog(b.dataset.n);
+    else if (b.dataset.nu === 'reset') { const db = custom(); delete db[b.dataset.k]; store.set('nutridb', db); CK.closeOverlay(); toast('Zurückgesetzt', 'check'); CK.refresh(); }
   });
 
   window.CKNUTRI = { section, calc, find };
