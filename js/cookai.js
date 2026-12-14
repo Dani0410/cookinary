@@ -116,7 +116,7 @@
     };
     r.onerror = e => {
       D(e.error === 'no-speech' ? 'mikro' : 'FEHLER', 'Spracherkennung: ' + e.error);
-      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { toast('Bitte erlaube den Mikrofon-Zugriff für diese Seite', 'info'); st.quiet = 99; }
+      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { toast(V() ? V().HELP.mic : 'Bitte erlaube den Mikrofon-Zugriff', 'info'); st.quiet = 99; }
       else if (e.error === 'network') { toast('Spracherkennung braucht Internet', 'info'); st.quiet = 99; }
     };
     r.onend = () => {

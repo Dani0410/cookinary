@@ -107,5 +107,30 @@
     else if (b.dataset.dg === 'clear') { log = []; localStorage.removeItem(KEY); open(); }
   });
 
-  window.CKDIAG = { log: add, open };
+  /* ---------- Als App installieren (iPhone und Android) ---------- */
+  let bip = null;
+  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); bip = e; });
+  window.addEventListener('appinstalled', () => { bip = null; add('start', 'als App installiert'); CK.toast('Cookinary ist jetzt auf deinem Startbildschirm', 'check'); });
+  const isApp = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  function installHtml() {
+    const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const sam = /SamsungBrowser/.test(ua), fx = /Firefox|FxiOS/.test(ua), crios = /CriOS/.test(ua);
+    const steps = ios ? (crios || fx ? ['In Safari öffnen ist am zuverlässigsten – oder:', 'Auf das Teilen-Symbol (Quadrat mit Pfeil) tippen.', '„Zum Home-Bildschirm“ wählen.', '„Hinzufügen“ tippen.']
+      : ['Unten (oder oben) auf das Teilen-Symbol tippen – das Quadrat mit dem Pfeil nach oben.', 'Nach unten scrollen und „Zum Home-Bildschirm“ wählen.', 'Oben rechts „Hinzufügen“ tippen.'])
+      : sam ? ['Unten rechts auf das Menü ☰ tippen.', '„Seite hinzufügen zu“ → „Startbildschirm“ wählen.', 'Fehlt „Startbildschirm“: lange auf den Startbildschirm drücken → Einstellungen → „Startbildschirmlayout sperren“ ausschalten.']
+        : ['Oben rechts auf die drei Punkte ⋮ tippen.', '„App installieren“ oder „Zum Startbildschirm hinzufügen“ wählen.', 'Mit „Installieren“ bestätigen.'];
+    return '<div class="modal small"><div class="mhead"><div><span class="eyebrow">' + (ios ? 'iPhone' : 'Android') + '</span><h2>Als App installieren</h2></div><button class="iconbtn flat" data-act="close" aria-label="Schließen">' + CK.ic('x') + '</button></div>' +
+      (bip ? '<button class="btn main" data-dg="install">' + CK.ic('download') + 'Jetzt installieren</button><p class="sidenote">Oder von Hand:</p>' : '') +
+      '<ol class="fixlist">' + steps.map(s => '<li>' + CK.esc(s) + '</li>').join('') + '</ol>' +
+      '<p class="sidenote">Danach startet Cookinary wie eine App, ohne Adressleiste und auch offline. Deine Rezepte bleiben in dem Browser, mit dem du installierst – sonst einmal unter Mehr → Synchronisieren verbinden.</p></div>';
+  }
+  document.addEventListener('click', async e => {
+    const b = e.target.closest('[data-dg="installhelp"],[data-dg="install"]'); if (!b) return;
+    e.preventDefault();
+    if (b.dataset.dg === 'installhelp') CK.openOverlay(installHtml());
+    else if (bip) { bip.prompt(); const r = await bip.userChoice.catch(() => null); bip = null; if (r && r.outcome === 'accepted') CK.closeOverlay(); }
+  });
+  const installRow = () => isApp() ? '' : '<a href="#" class="mrow" data-dg="installhelp"><span class="mic">' + CK.ic('download') + '</span><span><b>Als App installieren</b><small>Auf den Startbildschirm – iPhone und Android</small></span></a>';
+
+  window.CKDIAG = { log: add, open, installRow };
 })();

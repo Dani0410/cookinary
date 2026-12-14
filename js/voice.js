@@ -9,6 +9,18 @@
   const D = (k, m) => { if (window.CKDIAG) CKDIAG.log(k, m); };
   const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  const OS = isIOS ? 'ios' : /Android/i.test(navigator.userAgent) ? 'android' : 'other';
+  const SAMSUNG = /SamsungBrowser/i.test(navigator.userAgent);
+  // Hinweise passend zum Gerät
+  const HELP = {
+    voices: OS === 'ios' ? 'Mehr Stimmen: iPhone-Einstellungen → Bedienungshilfen → Gesprochene Inhalte → Stimmen → Deutsch.'
+      : OS === 'android' ? 'Mehr Stimmen: Android-Einstellungen → Allgemeine Verwaltung → Text-zu-Sprache (bei Google: „Sprachdaten installieren“).'
+        : 'Mehr Stimmen bekommst du in den Sprach-Einstellungen deines Geräts.',
+    mic: OS === 'ios' ? 'Mikrofon erlauben: iPhone-Einstellungen → Datenschutz & Sicherheit → Mikrofon bzw. Einstellungen → Safari → Mikrofon → „Erlauben“.'
+      : OS === 'android' ? (SAMSUNG ? 'Mikrofon erlauben: Menü ☰ → Einstellungen → Websites und Downloads → Website-Berechtigungen → Mikrofon.' : 'Mikrofon erlauben: auf das Schloss bzw. ⓘ neben der Adresse tippen → Berechtigungen → Mikrofon.')
+        : 'Bitte erlaube den Mikrofon-Zugriff für diese Seite.',
+    wifi: OS === 'android' ? 'Am besten im WLAN – dort lädt Cookinary sie auch von selbst.' : 'Am besten im WLAN laden.'
+  };
   // Handy-Stimme funktioniert nicht (z. B. iPhone-App vom Home-Bildschirm): merken und nicht mehr darauf ausweichen
   const synthBad = () => !canSynth || store.get('synthbad', false) || (isIOS && standalone && store.get('synthbad', null) !== false);
   // iPhone: nach dem Mikrofon den Ton wieder auf den Lautsprecher legen
@@ -192,7 +204,12 @@
     if (!list.length) return Promise.resolve(false);
     speaking = opt.tag || 'x'; mark();
     if (useNat) return natSay(list, my);
-    if (synthBad()) { speaking = null; mark(); toast('Lade unter Mehr → Vorlesen die natürliche Stimme', 'info'); return Promise.resolve(false); }
+    if (synthBad()) {
+      speaking = null; mark();
+      if (canNat && !nat.dl) CK.ask('Zum Vorlesen braucht Cookinary auf diesem Gerät die natürliche Stimme „Thorsten“.\nEinmalig ca. 93 MB laden? ' + HELP.wifi, { ok: 'Jetzt laden', danger: false, dismiss: true }).then(ok => { if (ok) { store.set('voicenatauto', true); natDownload(false); } });
+      else if (nat.dl) toast('Die Stimme lädt noch (' + nat.pct + ' %) …', 'download');
+      return Promise.resolve(false);
+    }
     if (canNat && !nat.have && !store.get('voicehint', false)) { store.set('voicehint', true); setTimeout(() => toast('Tipp: Unter Mehr → Vorlesen gibt es eine viel natürlichere Stimme – gratis', 'sparkles'), 1500); }
     return synthSay(list, my);
   }
@@ -237,7 +254,7 @@
         : '<small class="sidenote">Auf diesem Gerät wurden keine Stimmen gefunden. Am Handy unter Einstellungen → Allgemeine Verwaltung → Text-zu-Sprache eine deutsche Stimme installieren.</small>') + '</label>' +
       '<label class="f"><span class="vlab">Tonhöhe <b id="vspitchv">' + nf(pitch) + '</b></span><input type="range" id="vspitch" min="0.5" max="1.5" step="0.05" value="' + pitch + '"><span class="vscale"><small>tiefer</small><small>normal</small><small>höher</small></span></label></div>' +
       '<div class="btns"><button class="btn main" data-v="vtest" data-tag="vtest">' + ic('play') + 'Probe hören</button><button class="btn" data-v="vreset">Zurücksetzen</button></div>' +
-      '<p class="sidenote">Gilt nur für dieses Gerät, weil jedes Handy andere Stimmen hat. Mehr Stimmen bekommst du in den Android-Einstellungen unter „Text-zu-Sprache“.</p>' +
+      '<p class="sidenote">Gilt nur für dieses Gerät, weil jedes Handy andere Stimmen hat. ' + HELP.voices + '</p>' +
       '<button class="linkbtn" data-dg="open">' + ic('info') + 'Probleme? Diagnose öffnen</button></div>';
   }
   function natHtml() {
@@ -246,7 +263,7 @@
     if (nat.dl) s += '<div class="natbar"><i style="width:' + nat.pct + '%"></i></div><small class="sidenote">Wird geladen … ' + nat.pct + ' % von ca. 93 MB. Du kannst Cookinary dabei normal weiterbenutzen.</small>';
     else if (nat.have) s += '<div class="seg" role="group" aria-label="Stimme wählen"><button data-v="natuse" data-on="1" class="' + (natOn() ? 'on' : '') + '">Natürlich</button><button data-v="natuse" data-on="0" class="' + (natOn() ? '' : 'on') + '"' + (synthBad() ? ' disabled' : '') + '>Handy-Stimme</button></div>' + (synthBad() && canSynth ? '<small class="sidenote">Die Handy-Stimme funktioniert auf diesem Gerät in der App leider nicht – Thorsten übernimmt.</small>' : '') +
       '<button class="linkbtn" data-v="natdel">' + ic('trash') + 'Vom Gerät löschen (93 MB)</button>';
-    else s += (nat.err ? '<p class="sidenote">⚠️ ' + CK.esc(nat.err) + '</p>' : '') + '<button class="btn main small" data-v="natdl">' + ic('download') + 'Jetzt laden · ca. 93 MB, einmalig</button><small class="sidenote">Am besten im WLAN – dort lädt Cookinary sie auch von selbst.</small>';
+    else s += (nat.err ? '<p class="sidenote">⚠️ ' + CK.esc(nat.err) + '</p>' : '') + '<button class="btn main small" data-v="natdl">' + ic('download') + 'Jetzt laden · ca. 93 MB, einmalig</button><small class="sidenote">' + HELP.wifi + '</small>';
     return s + '</div>';
   }
   function natUi() {
@@ -322,7 +339,7 @@
       input.value = (base ? base + ' ' : '') + (final + interim).trim();
     };
     r.onerror = e => {
-      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') toast('Bitte erlaube den Mikrofon-Zugriff für diese Seite', 'info');
+      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') toast(HELP.mic, 'info');
       else if (e.error === 'network') toast('Spracherkennung braucht Internet', 'info');
       else if (e.error !== 'no-speech' && e.error !== 'aborted') toast('Spracherkennung: ' + e.error, 'info');
       if (e.error === 'no-speech' && talk) { talk = null; toast('Gespräch beendet', 'info'); }
@@ -405,7 +422,7 @@
   window.addEventListener('hashchange', () => { stopListen(); stop(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden) { stopListen(); } });
 
-  window.CKVOICE = { sess, synthBad, natTest, natWarm, cookText, natState: () => ({ have: nat.have, on: natOn(), dl: !!nat.dl, pct: nat.pct, err: nat.err }), natDownload, openSettings, say, stop, clean, canSpeak, canListen: !!SR, cookBtn, cookStep, chatBtns, chatHead, markChat,
+  window.CKVOICE = { OS, HELP, standalone, sess, synthBad, natTest, natWarm, cookText, natState: () => ({ have: nat.have, on: natOn(), dl: !!nat.dl, pct: nat.pct, err: nat.err }), natDownload, openSettings, say, stop, clean, canSpeak, canListen: !!SR, cookBtn, cookStep, chatBtns, chatHead, markChat,
     readBtn: () => canSpeak ? '<span class="vgroup"><button class="btn small voicebtn" data-v="read" data-tag="recipe">' + ic('volume') + '<span>Vorlesen</span></button><button class="iconbtn flat" data-v="vset" aria-label="Stimme und Tempo" title="Stimme und Tempo">' + ic('settings') + '</button></span>' : '',
     setRow: () => canSpeak ? '<a href="#" class="mrow" data-v="vset"><span class="mic">' + ic('volume') + '</span><span><b>Vorlesen</b><small>Stimme und Tempo einstellen</small></span></a>' : '' };
 })();
